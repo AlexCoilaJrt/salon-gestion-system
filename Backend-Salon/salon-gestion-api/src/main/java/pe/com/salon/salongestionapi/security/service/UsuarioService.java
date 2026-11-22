@@ -79,7 +79,9 @@ public class UsuarioService {
 
         usuario.setUsername(request.getUsername());
         usuario.setEmail(request.getEmail());
-        if (request.getEstado() != null) {
+        if ("superadmin@salon.com".equalsIgnoreCase(usuario.getUsername()) || "admin@salon.com".equalsIgnoreCase(usuario.getUsername())) {
+            usuario.setEstado(true);
+        } else if (request.getEstado() != null) {
             usuario.setEstado(request.getEstado());
         }
 
@@ -98,9 +100,10 @@ public class UsuarioService {
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + id));
         
-        // Evitar que el admin principal se bloquee a sí mismo
-        if ("admin@salon.com".equalsIgnoreCase(usuario.getUsername())) {
-             throw new BadRequestException("No puedes bloquear al administrador principal");
+        // Evitar que el admin principal o superadmin de respaldo sean bloqueados
+        if ("admin@salon.com".equalsIgnoreCase(usuario.getUsername())
+                || "superadmin@salon.com".equalsIgnoreCase(usuario.getUsername())) {
+             throw new BadRequestException("No puedes bloquear ni desactivar al Administrador Principal o SuperAdmin de respaldo");
         }
         
         usuario.setEstado(!usuario.getEstado());

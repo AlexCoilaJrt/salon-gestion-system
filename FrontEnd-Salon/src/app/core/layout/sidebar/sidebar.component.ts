@@ -75,7 +75,8 @@ export class SidebarComponent implements OnInit {
       shortTitle: 'OPS',
       items: [
         { label: 'Agenda y Citas', shortLabel: 'Agenda', icon: 'pi pi-calendar', route: '/agenda', requiredPermissions: ['VER_AGENDA_Y_CITAS'] },
-        { label: 'Generar Cartilla', shortLabel: 'Cartilla', icon: 'pi pi-file-edit', route: '/generar-orden', requiredPermissions: ['VER_PUNTO_DE_VENTA_POS'] }
+        { label: 'Generar Cartilla', shortLabel: 'Cartilla', icon: 'pi pi-file-edit', route: '/generar-orden', requiredPermissions: ['VER_PUNTO_DE_VENTA_POS'] },
+        { label: 'Control de Tiempos', shortLabel: 'Tiempos', icon: 'pi pi-stopwatch', route: '/monitor-tiempos', requiredPermissions: ['VER_PUNTO_DE_VENTA_POS'] }
       ]
     },
     {

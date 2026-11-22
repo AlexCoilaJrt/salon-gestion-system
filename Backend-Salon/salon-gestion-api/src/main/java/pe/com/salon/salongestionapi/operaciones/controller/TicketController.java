@@ -53,6 +53,11 @@ public class TicketController {
         return ResponseEntity.ok(ticketService.pagarTicket(id, request));
     }
 
+    @PutMapping("/{id}/finalizar-atencion")
+    public ResponseEntity<TicketResponse> finalizarAtencionOrden(@PathVariable Long id) {
+        return ResponseEntity.ok(ticketService.finalizarAtencionOrden(id));
+    }
+
     @DeleteMapping("/{id}")
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'ADMINISTRADOR') or hasAuthority('ROLE_ADMIN') or hasAuthority('ROLE_ADMINISTRADOR') or hasAuthority('ADMIN')")
     public ResponseEntity<Void> eliminarTicketPendiente(@PathVariable Long id) {

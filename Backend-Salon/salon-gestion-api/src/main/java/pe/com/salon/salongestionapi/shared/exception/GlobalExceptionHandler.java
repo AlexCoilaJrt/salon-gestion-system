@@ -64,6 +64,29 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(pe.com.salon.salongestionapi.exception.AuthException.class)
+    public ResponseEntity<Map<String, Object>> handleAuthException(pe.com.salon.salongestionapi.exception.AuthException ex) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", HttpStatus.UNAUTHORIZED.value());
+        response.put("error", "Unauthorized");
+        response.put("message", ex.getMessage());
+        response.put("remainingAttempts", ex.getRemainingAttempts());
+        response.put("blocked", ex.isBlocked());
+        response.put("unblockTime", ex.getUnblockTime());
+        return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
+    }
+
+    @ExceptionHandler(pe.com.salon.salongestionapi.exception.BadRequestException.class)
+    public ResponseEntity<Map<String, Object>> handleBadRequestException(pe.com.salon.salongestionapi.exception.BadRequestException ex) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", HttpStatus.BAD_REQUEST.value());
+        response.put("error", "Bad Request");
+        response.put("message", ex.getMessage());
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGlobalException(Exception ex) {
         ex.printStackTrace(); // ¡MUY IMPORTANTE PARA VER EL ERROR EN CONSOLA!

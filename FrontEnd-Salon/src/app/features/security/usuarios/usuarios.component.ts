@@ -11,7 +11,7 @@ import { DropdownModule } from 'primeng/dropdown';
 import { CheckboxModule } from 'primeng/checkbox';
 import { MessageService } from 'primeng/api';
 import { UsuarioService, UsuarioResponseDTO } from '../../../core/services/usuario.service';
-import { SecurityService, Role } from '../services/security.service';
+import { SecurityService, Role, IntrusionAttemptDTO } from '../services/security.service';
 
 @Component({
   selector: 'app-usuarios',
@@ -35,6 +35,8 @@ import { SecurityService, Role } from '../services/security.service';
 export class UsuariosComponent implements OnInit {
   usuarios: UsuarioResponseDTO[] = [];
   roles: Role[] = [];
+  ipsBloqueadas: IntrusionAttemptDTO[] = [];
+  displayIpsDialog: boolean = false;
   loading: boolean = false;
   totalRecords: number = 0;
   
@@ -63,6 +65,49 @@ export class UsuariosComponent implements OnInit {
   ngOnInit() {
     this.loadUsuarios();
     this.loadRoles();
+    this.loadIPsBloqueadas();
+  }
+
+  loadIPsBloqueadas() {
+    this.securityService.getIPsBloqueadas().subscribe({
+      next: (ips) => this.ipsBloqueadas = ips || [],
+      error: () => this.ipsBloqueadas = []
+    });
+  }
+
+  get cantidadBloqueosActivos(): number {
+    return this.ipsBloqueadas.filter(i => i.motivoBloqueo === 'BLOQUEADO' || i.totalIntentos >= 5).length;
+  }
+
+  getBloqueoPorUsuario(usernameOrEmail: string): IntrusionAttemptDTO | undefined {
+    if (!usernameOrEmail) return undefined;
+    const lower = usernameOrEmail.toLowerCase();
+    return this.ipsBloqueadas.find(i => (i.username || '').toLowerCase().includes(lower));
+  }
+
+  desbloquearIP(ip: string) {
+    this.securityService.desbloquearIP(ip, 'Desbloqueo manual por Administrador').subscribe({
+      next: () => {
+        this.messageService.add({ severity: 'success', summary: 'IP Desbloqueada', detail: `La IP ${ip} ya tiene acceso nuevamente.` });
+        this.loadIPsBloqueadas();
+      },
+      error: (err) => {
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'No se pudo desbloquear la IP' });
+      }
+    });
+  }
+
+  desbloquearTodasIPs() {
+    this.securityService.desbloquearTodasLasIPs().subscribe({
+      next: () => {
+        this.messageService.add({ severity: 'success', summary: 'Accesos Restaurados', detail: 'Se limpiaron todos los bloqueos de IP.' });
+        this.loadIPsBloqueadas();
+        this.displayIpsDialog = false;
+      },
+      error: () => {
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron limpiar los bloqueos de IP' });
+      }
+    });
   }
 
   loadUsuarios(page: number = 0, size: number = 10) {

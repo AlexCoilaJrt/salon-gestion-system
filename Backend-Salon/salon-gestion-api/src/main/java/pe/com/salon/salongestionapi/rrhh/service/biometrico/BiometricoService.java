@@ -43,6 +43,96 @@ public class BiometricoService {
     private final AtomicInteger totalMarcacionesPushRecibidas = new AtomicInteger(0);
     private final AtomicInteger nuevasAsistenciasPushRegistradas = new AtomicInteger(0);
 
+    private static final java.time.ZoneId ZONE_PERU = java.time.ZoneId.of("America/Lima");
+
+    // Cola de comandos ADMS (Protocolo PUSH) para crear/actualizar/eliminar usuarios automaticamente en el ZKTeco SenseFace 3A
+    private final java.util.Queue<String> colaComandosAdms = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final AtomicInteger cmdIdSequence = new AtomicInteger(100);
+    private volatile boolean sincronizacionInicialRealizada = false;
+
+    public void encolarSincronizacionEmpleado(Empleado empleado) {
+        if (empleado == null || empleado.getDni() == null || empleado.getDni().isBlank()) {
+            return;
+        }
+        String pin = empleado.getDni().trim();
+        int cmdId = cmdIdSequence.incrementAndGet();
+
+        if (Boolean.TRUE.equals(empleado.getEstado())) {
+            String nombreCompleto = (empleado.getNombres() != null ? empleado.getNombres() : "")
+                    + " " + (empleado.getApellidos() != null ? empleado.getApellidos() : "");
+            String nombreLimpio = limpiarNombreParaZkteco(nombreCompleto);
+            // Comando oficial ZKTeco ADMS / PUSH para crear o actualizar un usuario en el dispositivo
+            String cmd = String.format("C:%d:DATA UPDATE USERINFO PIN=%s\tName=%s\tPri=0\tPasswd=\tCard=\tGrp=1\tTZ=0000000100000000",
+                    cmdId, pin, nombreLimpio);
+            colaComandosAdms.offer(cmd);
+            log.info(">>> [ZKTECO ADMS] Encolado envío automático de empleado al SenseFace 3A: DNI={}, Nombre='{}'", pin, nombreLimpio);
+        } else {
+            // Si el empleado pasa a Inactivo o se elimina, lo quitamos del biométrico
+            String cmd = String.format("C:%d:DATA DELETE USERINFO PIN=%s", cmdId, pin);
+            colaComandosAdms.offer(cmd);
+            log.info(">>> [ZKTECO ADMS] Encolada eliminación de empleado inactivo en SenseFace 3A: DNI={}", pin);
+        }
+    }
+
+    public void encolarEliminacionPorDni(String dni) {
+        if (dni == null || dni.isBlank()) return;
+        int cmdId = cmdIdSequence.incrementAndGet();
+        String cmd = String.format("C:%d:DATA DELETE USERINFO PIN=%s", cmdId, dni.trim());
+        colaComandosAdms.offer(cmd);
+        log.info(">>> [ZKTECO ADMS] Encolada eliminación de DNI anterior en SenseFace 3A: DNI={}", dni.trim());
+    }
+
+    public int sincronizarTodosLosEmpleadosAlBiometrico() {
+        java.util.List<Empleado> activos = empleadoRepository.findByEstadoTrue();
+        int count = 0;
+        for (Empleado emp : activos) {
+            if (emp.getDni() != null && !emp.getDni().isBlank()) {
+                encolarSincronizacionEmpleado(emp);
+                count++;
+            }
+        }
+        log.info(">>> [ZKTECO ADMS] {} empleados activos encolados para sincronización automática hacia el SenseFace 3A.", count);
+        return count;
+    }
+
+    public String obtenerSiguienteLoteComandosAdms(String sn, String ipRemota) {
+        registrarLatidoPush(sn, ipRemota);
+        if (!sincronizacionInicialRealizada) {
+            sincronizacionInicialRealizada = true;
+            try {
+                sincronizarTodosLosEmpleadosAlBiometrico();
+            } catch (Exception e) {
+                log.debug("Aviso al encolar sincronizacion inicial de empleados al ZKTeco: {}", e.getMessage());
+            }
+        }
+        if (colaComandosAdms.isEmpty()) {
+            return "OK";
+        }
+        StringBuilder sb = new StringBuilder();
+        int enviados = 0;
+        while (enviados < 10 && !colaComandosAdms.isEmpty()) {
+            String cmd = colaComandosAdms.poll();
+            if (cmd != null) {
+                if (sb.length() > 0) sb.append("\n");
+                sb.append(cmd);
+                enviados++;
+            }
+        }
+        log.info(">>> [ZKTECO ADMS] Enviando {} comando(s) de usuarios al SenseFace 3A (SN={}, IP={}):\n{}", enviados, sn, ipRemota, sb);
+        return sb.toString();
+    }
+
+    private String limpiarNombreParaZkteco(String input) {
+        if (input == null) return "Empleado";
+        String sinAcentos = java.text.Normalizer.normalize(input.trim(), java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .replaceAll("[\\t\\r\\n]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if (sinAcentos.isEmpty()) return "Empleado";
+        return sinAcentos.length() > 24 ? sinAcentos.substring(0, 24).trim() : sinAcentos;
+    }
+
     public void registrarLatidoPush(String serialNumber, String ipRemota) {
         this.ultimoLatidoPush = LocalDateTime.now();
         if (serialNumber != null && !serialNumber.isBlank()) {
@@ -127,7 +217,7 @@ public class BiometricoService {
             return false;
         }
 
-        LocalDateTime fechaHora = LocalDateTime.now();
+        LocalDateTime fechaHora = LocalDateTime.now(ZONE_PERU);
         if (fechaHoraStr != null && !fechaHoraStr.isBlank()) {
             try {
                 fechaHora = LocalDateTime.parse(fechaHoraStr.trim(), DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
@@ -168,20 +258,54 @@ public class BiometricoService {
             log.info(">>> [ZKTECO ADMS] ENTRADA registrada para {} {} (DNI {}) a las {}", empleado.getNombres(), empleado.getApellidos(), empleado.getDni(), hora);
             return true;
         } else {
-            // Segunda marcacion del dia (si pasaron al menos 2 minutos para evitar doble lectura) -> SALIDA
+            // Marcaciones posteriores en el mismo dia (con al menos 1 min de diferencia para evitar doble lectura involuntaria)
             RegistroAsistencia reg = existenteOpt.get();
-            if (reg.getHoraEntrada() != null && reg.getHoraSalida() == null) {
-                long minDesdeEntrada = Math.abs(ChronoUnit.MINUTES.between(reg.getHoraEntrada(), hora));
-                if (minDesdeEntrada >= 2) {
-                    reg.setHoraSalida(hora);
-                    empleado.setDisponibilidad(EstadoDisponibilidad.AUSENTE);
-                    empleadoRepository.save(empleado);
-                    asistenciaRepository.save(reg);
-                    log.info(">>> [ZKTECO ADMS] SALIDA registrada para {} {} (DNI {}) a las {}", empleado.getNombres(), empleado.getApellidos(), empleado.getDni(), hora);
-                    return true;
+            LocalTime ultimaMarcacion = reg.getHoraSalida() != null ? reg.getHoraSalida()
+                    : (reg.getHoraFinDescanso() != null ? reg.getHoraFinDescanso()
+                    : (reg.getHoraInicioDescanso() != null ? reg.getHoraInicioDescanso() : reg.getHoraEntrada()));
+
+            if (ultimaMarcacion != null && Math.abs(ChronoUnit.MINUTES.between(ultimaMarcacion, hora)) < 1) {
+                return false;
+            }
+
+            boolean tieneRefrigerioConfigurado = empleado.getTurno() != null
+                    && empleado.getTurno().getHoraInicioRefrigerio() != null
+                    && empleado.getTurno().getHoraFinRefrigerio() != null;
+
+            // Si tiene refrigerio configurado (o aún no marcó refrigerio y falta más de 1 hora para su hora de salida)
+            boolean esHoraDeRefrigerio = false;
+            if (reg.getHoraInicioDescanso() == null && reg.getHoraSalida() == null) {
+                if (tieneRefrigerioConfigurado) {
+                    LocalTime iniRef = empleado.getTurno().getHoraInicioRefrigerio().minusMinutes(45);
+                    LocalTime finRef = empleado.getTurno().getHoraFinRefrigerio().plusMinutes(45);
+                    if (!hora.isBefore(iniRef) && !hora.isAfter(finRef)) {
+                        esHoraDeRefrigerio = true;
+                    }
                 }
             }
-            return false;
+
+            if (reg.getHoraInicioDescanso() == null && reg.getHoraSalida() == null && esHoraDeRefrigerio) {
+                reg.setHoraInicioDescanso(hora);
+                empleado.setDisponibilidad(EstadoDisponibilidad.EN_DESCANSO);
+                empleadoRepository.save(empleado);
+                asistenciaRepository.save(reg);
+                log.info(">>> [ZKTECO ADMS] INICIO REFRIGERIO registrado para {} {} (DNI {}) a las {}", empleado.getNombres(), empleado.getApellidos(), empleado.getDni(), hora);
+                return true;
+            } else if (reg.getHoraInicioDescanso() != null && reg.getHoraFinDescanso() == null && reg.getHoraSalida() == null) {
+                reg.setHoraFinDescanso(hora);
+                empleado.setDisponibilidad(EstadoDisponibilidad.DISPONIBLE);
+                empleadoRepository.save(empleado);
+                asistenciaRepository.save(reg);
+                log.info(">>> [ZKTECO ADMS] FIN REFRIGERIO registrado para {} {} (DNI {}) a las {}", empleado.getNombres(), empleado.getApellidos(), empleado.getDni(), hora);
+                return true;
+            } else {
+                reg.setHoraSalida(hora);
+                empleado.setDisponibilidad(EstadoDisponibilidad.AUSENTE);
+                empleadoRepository.save(empleado);
+                asistenciaRepository.save(reg);
+                log.info(">>> [ZKTECO ADMS] SALIDA registrada para {} {} (DNI {}) a las {}", empleado.getNombres(), empleado.getApellidos(), empleado.getDni(), hora);
+                return true;
+            }
         }
     }
 

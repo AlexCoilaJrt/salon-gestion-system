@@ -98,6 +98,11 @@ export const routes: Routes = [
         data: { permission: 'VER_PUNTO_DE_VENTA_POS' }
       },
       { 
+        path: 'monitor-tiempos', 
+        loadComponent: () => import('./features/operaciones/pages/monitor-tiempos/monitor-tiempos.component').then(m => m.MonitorTiemposComponent),
+        canActivate: [permissionGuard]
+      },
+      { 
         path: 'categorias', 
         loadComponent: () => import('./features/catalogo/categorias/categorias.component').then(m => m.CategoriasComponent),
         canActivate: [permissionGuard],

@@ -74,8 +74,10 @@ public class TicketService {
                 .orElseThrow(() -> new RuntimeException("No se puede generar cartilla porque no hay una caja abierta en el sistema. Debe abrir la caja primero."));
 
         // 2. Preparar cabecera de la Orden
+        LocalDateTime ahoraPeru = LocalDateTime.now(ZONE_PERU);
         Ticket ticket = new Ticket();
-        ticket.setFechaEmision(LocalDateTime.now(ZONE_PERU));
+        ticket.setFechaEmision(ahoraPeru);
+        ticket.setFechaInicioAtencion(ahoraPeru);
         ticket.setEstado(pe.com.salon.salongestionapi.operaciones.entity.EstadoTicket.PENDIENTE_PAGO);
         ticket.setMetodoPago(pe.com.salon.salongestionapi.operaciones.entity.MetodoPago.POR_DEFINIR);
         ticket.setSesionCaja(sesionActiva);
@@ -112,6 +114,8 @@ public class TicketService {
                 Empleado empleado = empleadoRepository.findById(detReq.getEmpleadoId())
                         .orElseThrow(() -> new ResourceNotFoundException("Empleado no encontrado con id: " + detReq.getEmpleadoId()));
                 empleadoService.validarEmpleadoHabilitadoParaTicket(empleado);
+                empleado.setDisponibilidad(pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad.EN_ATENCION);
+                empleadoRepository.save(empleado);
                 detalle.setEmpleado(empleado);
             }
 
@@ -222,6 +226,9 @@ public class TicketService {
         ticket.setTotal(totalVenta);
         Ticket guardado = ticketRepository.save(ticket);
 
+        // Liberar disponibilidad de los especialistas que estaban en esta orden (solo si no tienen otra orden activa en atención)
+        liberarEspecialistasSiNoTienenOtrasOrdenesActivas(guardado);
+
         // Congelar la comision de cada linea al momento del cobro
         comisionTicketService.congelarComision(guardado.getDetalles(), guardado.getFechaEmision());
 
@@ -278,10 +285,17 @@ public class TicketService {
         SesionCaja sesionActiva = sesionCajaRepository.findByEstadoTrue()
                 .orElseThrow(() -> new RuntimeException("No se puede pagar ticket porque no hay una caja abierta"));
 
+        LocalDateTime ahoraPago = LocalDateTime.now(ZONE_PERU);
+        if (ticket.getFechaInicioAtencion() == null) {
+            ticket.setFechaInicioAtencion(ticket.getFechaEmision());
+        }
+        if (ticket.getFechaFinAtencion() == null) {
+            ticket.setFechaFinAtencion(ahoraPago);
+        }
         ticket.setMetodoPago(request.getMetodoPago());
         ticket.setSesionCaja(sesionActiva);
         ticket.setEstado(pe.com.salon.salongestionapi.operaciones.entity.EstadoTicket.PAGADO);
-        ticket.setFechaEmision(LocalDateTime.now(ZONE_PERU));
+        ticket.setFechaEmision(ahoraPago);
         
         // Asignar empleados desde el request a los detalles existentes
         for (int i = 0; i < ticket.getDetalles().size(); i++) {
@@ -314,6 +328,9 @@ public class TicketService {
         }
 
         Ticket guardado = ticketRepository.save(ticket);
+
+        // Liberar disponibilidad de los especialistas que estaban en esta orden (solo si no tienen otra orden activa en atención)
+        liberarEspecialistasSiNoTienenOtrasOrdenesActivas(guardado);
 
         // Congelar la comision de cada linea al momento del cobro
         comisionTicketService.congelarComision(guardado.getDetalles(), guardado.getFechaEmision());
@@ -349,6 +366,7 @@ public class TicketService {
         }
 
         ticket.setActivo(false);
+        ticket.setFechaFinAtencion(LocalDateTime.now(ZONE_PERU));
 
         // Si hay productos, devolver el stock
         for (TicketDetalle detalle : ticket.getDetalles()) {
@@ -367,8 +385,9 @@ public class TicketService {
             clienteRepository.save(ticket.getCliente());
         }
 
-        ticketRepository.save(ticket);
-        return mapToResponse(ticket);
+        Ticket anulado = ticketRepository.save(ticket);
+        liberarEspecialistasSiNoTienenOtrasOrdenesActivas(anulado);
+        return mapToResponse(anulado);
     }
 
     @Transactional
@@ -380,7 +399,43 @@ public class TicketService {
             throw new RuntimeException("Solo se pueden eliminar órdenes en estado pendiente de pago.");
         }
 
+        List<Empleado> empleadosEnOrden = ticket.getDetalles().stream()
+                .map(TicketDetalle::getEmpleado)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+
         ticketRepository.delete(ticket);
+        ticketRepository.flush();
+
+        for (Empleado emp : empleadosEnOrden) {
+            actualizarDisponibilidadSegunOrdenesPendientes(emp, ticketId);
+        }
+    }
+
+    private void liberarEspecialistasSiNoTienenOtrasOrdenesActivas(Ticket ticketFinalizado) {
+        if (ticketFinalizado == null || ticketFinalizado.getDetalles() == null) return;
+        ticketFinalizado.getDetalles().stream()
+                .map(TicketDetalle::getEmpleado)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .forEach(emp -> actualizarDisponibilidadSegunOrdenesPendientes(emp, ticketFinalizado.getId()));
+    }
+
+    private void actualizarDisponibilidadSegunOrdenesPendientes(Empleado emp, Long ticketIdIgnorar) {
+        if (emp == null || emp.getId() == null) return;
+        boolean tieneOtraOrdenEnAtencion = ticketRepository
+                .findByEstadoAndActivoTrueOrderByFechaEmisionDesc(pe.com.salon.salongestionapi.operaciones.entity.EstadoTicket.PENDIENTE_PAGO)
+                .stream()
+                .filter(t -> !t.getId().equals(ticketIdIgnorar) && t.getFechaFinAtencion() == null)
+                .flatMap(t -> t.getDetalles().stream())
+                .anyMatch(d -> d.getEmpleado() != null && emp.getId().equals(d.getEmpleado().getId()));
+
+        if (!tieneOtraOrdenEnAtencion && emp.getDisponibilidad() == pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad.EN_ATENCION) {
+            emp.setDisponibilidad(pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad.DISPONIBLE);
+            empleadoRepository.save(emp);
+            empleadoService.evaluarDisponibilidadEfectiva(emp);
+        }
     }
 
     @Transactional
@@ -425,10 +480,26 @@ public class TicketService {
         return mapToResponse(guardado);
     }
 
+    @Transactional
+    public TicketResponse finalizarAtencionOrden(Long ticketId) {
+        Ticket ticket = ticketRepository.findById(ticketId)
+                .orElseThrow(() -> new ResourceNotFoundException("Orden no encontrada con id: " + ticketId));
+        if (ticket.getFechaInicioAtencion() == null) {
+            ticket.setFechaInicioAtencion(ticket.getFechaEmision());
+        }
+        ticket.setFechaFinAtencion(LocalDateTime.now(ZONE_PERU));
+        Ticket guardado = ticketRepository.save(ticket);
+
+        liberarEspecialistasSiNoTienenOtrasOrdenesActivas(guardado);
+        return mapToResponse(guardado);
+    }
+
     public TicketResponse mapToResponse(Ticket ticket) {
         TicketResponse res = new TicketResponse();
         res.setId(ticket.getId());
         res.setFechaEmision(ticket.getFechaEmision());
+        res.setFechaInicioAtencion(ticket.getFechaInicioAtencion() != null ? ticket.getFechaInicioAtencion() : ticket.getFechaEmision());
+        res.setFechaFinAtencion(ticket.getFechaFinAtencion());
         res.setEstado(ticket.getEstado());
         res.setMetodoPago(ticket.getMetodoPago());
         res.setTotal(ticket.getTotal());
@@ -446,6 +517,8 @@ public class TicketService {
         }
         res.setActivo(ticket.getActivo());
 
+        final int[] sumaDuracion = {0};
+
         List<TicketDetalleResponse> detallesRes = ticket.getDetalles().stream().map(d -> {
             TicketDetalleResponse dRes = new TicketDetalleResponse();
             dRes.setId(d.getId());
@@ -456,6 +529,12 @@ public class TicketService {
             if (d.getServicio() != null) {
                 dRes.setServicioId(d.getServicio().getId());
                 dRes.setServicioNombre(d.getServicio().getNombre());
+                int durUnit = (d.getServicio().getDuracionMinutos() != null && d.getServicio().getDuracionMinutos() > 0)
+                        ? d.getServicio().getDuracionMinutos() : 30;
+                int cant = (d.getCantidad() != null && d.getCantidad() > 0) ? d.getCantidad() : 1;
+                dRes.setDuracionMinutos(durUnit);
+                dRes.setDuracionSubtotalMinutos(durUnit * cant);
+                sumaDuracion[0] += (durUnit * cant);
                 if (d.getServicio().getCategoria() != null) {
                     dRes.setCategoriaNombre(d.getServicio().getCategoria().getNombre());
                 }
@@ -479,6 +558,7 @@ public class TicketService {
             return dRes;
         }).collect(Collectors.toList());
 
+        res.setDuracionTotalMinutos(sumaDuracion[0]);
         res.setDetalles(detallesRes);
         return res;
     }

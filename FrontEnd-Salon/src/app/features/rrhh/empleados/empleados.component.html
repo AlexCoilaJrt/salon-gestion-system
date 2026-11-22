@@ -2,9 +2,15 @@
   <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-6">
     <div>
       <h2 class="text-lg sm:text-xl font-bold text-gray-800 dark:text-gray-100">Gestión de Personal</h2>
-      <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Administra a tus empleados, especialidades y datos de contacto.</p>
+      <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Al registrar o editar un empleado, se envía automáticamente al biométrico ZKTeco SenseFace 3A.</p>
     </div>
-    <button pButton icon="pi pi-user-plus" label="Nuevo Empleado" class="w-full sm:w-auto p-button-primary bg-[#bca028] hover:bg-[#d9bd72] border-none whitespace-nowrap shrink-0" (click)="openNew()"></button>
+    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+      <button pButton icon="pi pi-sync" [loading]="sincronizandoBiometrico" label="Enviar Todos a ZKTeco"
+              title="Envía todos los empleados activos al ZKTeco SenseFace 3A para que solo tengas que capturar su huella o rostro"
+              class="w-full sm:w-auto p-button-outlined border-sky-500 text-sky-500 hover:bg-sky-500/10 font-bold whitespace-nowrap shrink-0"
+              (click)="sincronizarTodosAlBiometrico()"></button>
+      <button pButton icon="pi pi-user-plus" label="Nuevo Empleado" class="w-full sm:w-auto p-button-primary bg-[#bca028] hover:bg-[#d9bd72] border-none whitespace-nowrap shrink-0" (click)="openNew()"></button>
+    </div>
   </div>
 
   <!-- Toolbar con buscador -->
@@ -51,7 +57,17 @@
             </div>
           </td>
           <td class="text-sm">{{empleado.dni}}</td>
-          <td class="font-medium text-[#bca028]">{{empleado.turnoNombre || 'Sin Turno'}}</td>
+          <td>
+            <div class="flex flex-col">
+              <span class="font-bold text-[#bca028]">{{empleado.turnoNombre || 'Sin Turno'}}</span>
+              <span *ngIf="empleado.turnoHoraEntrada && empleado.turnoHoraSalida" class="text-[11px] text-gray-500 dark:text-gray-400">
+                {{ '1970-01-01T' + empleado.turnoHoraEntrada | date:'shortTime' }} - {{ '1970-01-01T' + empleado.turnoHoraSalida | date:'shortTime' }}
+              </span>
+              <span *ngIf="empleado.turnoHoraInicioRefrigerio && empleado.turnoHoraFinRefrigerio" class="text-[10px] text-amber-600 dark:text-amber-400">
+                Ref: {{ '1970-01-01T' + empleado.turnoHoraInicioRefrigerio | date:'shortTime' }} - {{ '1970-01-01T' + empleado.turnoHoraFinRefrigerio | date:'shortTime' }}
+              </span>
+            </div>
+          </td>
           <td>
             <div class="flex gap-1 flex-wrap">
               <span *ngFor="let esp of empleado.especialidadesNombres" class="bg-[#f4f7fa] dark:bg-[#2d2d2d] px-2.5 py-0.5 rounded-full text-xs font-bold text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">

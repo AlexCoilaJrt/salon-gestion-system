@@ -134,6 +134,31 @@ export class EmpleadosComponent implements OnInit {
     });
   }
 
+  sincronizandoBiometrico = false;
+
+  sincronizarTodosAlBiometrico() {
+    this.sincronizandoBiometrico = true;
+    this.rrhhService.sincronizarEmpleadosConBiometrico().subscribe({
+      next: (res) => {
+        this.sincronizandoBiometrico = false;
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Enviados al ZKTeco SenseFace 3A',
+          detail: res.mensaje,
+          life: 6000
+        });
+      },
+      error: () => {
+        this.sincronizandoBiometrico = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: 'No se pudo encolar la sincronización con el biométrico.'
+        });
+      }
+    });
+  }
+
   openNew() {
     this.isEditMode = false;
     this.selectedEmpleadoId = null;

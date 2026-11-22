@@ -18,6 +18,11 @@ public class EmpleadoResponse {
     private java.util.List<Long> especialidadIds;
     private Long turnoId;
     private String turnoNombre;
+    private java.time.LocalTime turnoHoraEntrada;
+    private java.time.LocalTime turnoHoraSalida;
+    private java.time.LocalTime turnoHoraInicioRefrigerio;
+    private java.time.LocalTime turnoHoraFinRefrigerio;
+    private Integer turnoToleranciaMinutos;
     private String tipoRemuneracion;
     private java.math.BigDecimal sueldoFijo;
     private Boolean estado;

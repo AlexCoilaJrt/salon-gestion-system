@@ -9,6 +9,8 @@ export interface TicketDetalleResponse {
   subtotal: number;
   servicioId?: number;
   servicioNombre?: string;
+  duracionMinutos?: number;
+  duracionSubtotalMinutos?: number;
   productoId?: number;
   productoNombre?: string;
   empleadoId?: number;
@@ -19,6 +21,10 @@ export interface TicketDetalleResponse {
 export interface TicketResponse {
   id: number;
   fechaEmision: string;
+  fechaInicioAtencion?: string;
+  fechaFinAtencion?: string;
+  duracionTotalMinutos?: number;
+  estado?: string;
   metodoPago: string;
   total: number;
   clienteId?: number;
@@ -39,6 +45,14 @@ export class TicketService {
 
   obtenerTodosTickets(): Observable<TicketResponse[]> {
     return this.http.get<TicketResponse[]>(this.apiUrl);
+  }
+
+  obtenerTicketsPendientes(): Observable<TicketResponse[]> {
+    return this.http.get<TicketResponse[]>(`${this.apiUrl}/pendientes`);
+  }
+
+  finalizarAtencionOrden(id: number): Observable<TicketResponse> {
+    return this.http.put<TicketResponse>(`${this.apiUrl}/${id}/finalizar-atencion`, {});
   }
 
   emitirTicket(request: any): Observable<TicketResponse> {

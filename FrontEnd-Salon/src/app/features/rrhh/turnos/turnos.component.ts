@@ -9,12 +9,11 @@ import { InputTextModule } from 'primeng/inputtext';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { TagModule } from 'primeng/tag';
-import { CalendarModule } from 'primeng/calendar';
 
 @Component({
   selector: 'app-turnos',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, TableModule, ButtonModule, DialogModule, InputTextModule, ToastModule, TagModule, CalendarModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, TableModule, ButtonModule, DialogModule, InputTextModule, ToastModule, TagModule],
   providers: [MessageService],
   templateUrl: './turnos.component.html'
 })
@@ -28,15 +27,26 @@ export class TurnosComponent implements OnInit {
   turnoForm: FormGroup;
   isEditMode: boolean = false;
   currentTurnoId: number | null = null;
+  tieneRefrigerio: boolean = false;
+
+  // Opciones rápidas de horas y minutos para selección con 1 clic
+  horas12: string[] = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+  minutosRapidos: string[] = ['00', '15', '30', '45'];
+
+  // Estado desglosado amigable (12h AM/PM) sincronizado con HH:mm (24h)
+  entradaUI = { hora: '08', minuto: '00', ampm: 'AM' as 'AM' | 'PM' };
+  salidaUI  = { hora: '06', minuto: '00', ampm: 'PM' as 'AM' | 'PM' };
+  refIniUI  = { hora: '01', minuto: '00', ampm: 'PM' as 'AM' | 'PM' };
+  refFinUI  = { hora: '02', minuto: '00', ampm: 'PM' as 'AM' | 'PM' };
 
   constructor() {
     this.turnoForm = this.fb.group({
       nombre: ['', [Validators.required, Validators.maxLength(100)]],
-      horaEntrada: ['', Validators.required],
-      horaSalida: ['', Validators.required],
+      horaEntrada: ['08:00', Validators.required],
+      horaSalida: ['18:00', Validators.required],
       horaInicioRefrigerio: [null],
       horaFinRefrigerio: [null],
-      toleranciaMinutos: [0, [Validators.required, Validators.min(0)]]
+      toleranciaMinutos: [10, [Validators.required, Validators.min(0)]]
     });
   }
 
@@ -57,10 +67,158 @@ export class TurnosComponent implements OnInit {
     });
   }
 
+  // Convierte "HH:mm" o "HH:mm:ss" (24h) a { hora: '08', minuto: '00', ampm: 'AM' }
+  private to12hUI(time24: string | null | undefined, fallback: { hora: string; minuto: string; ampm: 'AM' | 'PM' }) {
+    if (!time24) return { ...fallback };
+    const parts = time24.split(':');
+    let h = parseInt(parts[0] || '8', 10);
+    const m = (parts[1] || '00').padStart(2, '0');
+    const ampm: 'AM' | 'PM' = h >= 12 ? 'PM' : 'AM';
+    if (h === 0) h = 12;
+    else if (h > 12) h -= 12;
+    return {
+      hora: h.toString().padStart(2, '0'),
+      minuto: m,
+      ampm
+    };
+  }
+
+  // Convierte { hora, minuto, ampm } a "HH:mm" (24h)
+  private to24hStr(ui: { hora: string; minuto: string; ampm: 'AM' | 'PM' }): string {
+    let h = parseInt(ui.hora, 10);
+    if (ui.ampm === 'AM' && h === 12) h = 0;
+    else if (ui.ampm === 'PM' && h < 12) h += 12;
+    return `${h.toString().padStart(2, '0')}:${ui.minuto.padStart(2, '0')}`;
+  }
+
+  sincronizarDesdeUI(campo: 'entrada' | 'salida' | 'refIni' | 'refFin') {
+    if (campo === 'entrada') {
+      this.turnoForm.patchValue({ horaEntrada: this.to24hStr(this.entradaUI) });
+    } else if (campo === 'salida') {
+      this.turnoForm.patchValue({ horaSalida: this.to24hStr(this.salidaUI) });
+    } else if (campo === 'refIni') {
+      this.turnoForm.patchValue({ horaInicioRefrigerio: this.to24hStr(this.refIniUI) });
+    } else if (campo === 'refFin') {
+      this.turnoForm.patchValue({ horaFinRefrigerio: this.to24hStr(this.refFinUI) });
+    }
+  }
+
+  onInputTime24Change(campo: 'entrada' | 'salida' | 'refIni' | 'refFin', valor: string) {
+    if (!valor) return;
+    if (campo === 'entrada') {
+      this.entradaUI = this.to12hUI(valor, this.entradaUI);
+      this.turnoForm.patchValue({ horaEntrada: valor.slice(0, 5) });
+    } else if (campo === 'salida') {
+      this.salidaUI = this.to12hUI(valor, this.salidaUI);
+      this.turnoForm.patchValue({ horaSalida: valor.slice(0, 5) });
+    } else if (campo === 'refIni') {
+      this.refIniUI = this.to12hUI(valor, this.refIniUI);
+      this.turnoForm.patchValue({ horaInicioRefrigerio: valor.slice(0, 5) });
+    } else if (campo === 'refFin') {
+      this.refFinUI = this.to12hUI(valor, this.refFinUI);
+      this.turnoForm.patchValue({ horaFinRefrigerio: valor.slice(0, 5) });
+    }
+  }
+
+  setHoraRapida(campo: 'entrada' | 'salida', hhmm24: string) {
+    this.onInputTime24Change(campo, hhmm24);
+  }
+
+  setRefrigerioRapido(ini24: string | null, fin24: string | null) {
+    if (!ini24 || !fin24) {
+      this.tieneRefrigerio = false;
+      this.turnoForm.patchValue({ horaInicioRefrigerio: null, horaFinRefrigerio: null });
+      return;
+    }
+    this.tieneRefrigerio = true;
+    this.onInputTime24Change('refIni', ini24);
+    this.onInputTime24Change('refFin', fin24);
+  }
+
+  toggleRefrigerio(activo: boolean) {
+    this.tieneRefrigerio = activo;
+    if (activo) {
+      const ini = this.turnoForm.value.horaInicioRefrigerio || '13:00';
+      const fin = this.turnoForm.value.horaFinRefrigerio || '14:00';
+      this.onInputTime24Change('refIni', ini);
+      this.onInputTime24Change('refFin', fin);
+    } else {
+      this.turnoForm.patchValue({ horaInicioRefrigerio: null, horaFinRefrigerio: null });
+    }
+  }
+
+  aplicarPlantilla(tipo: 'MANANA' | 'TARDE' | 'FULL_TIME' | 'COMPLETO') {
+    if (tipo === 'MANANA') {
+      if (!this.isEditMode && !this.turnoForm.value.nombre) this.turnoForm.patchValue({ nombre: 'Turno Mañana' });
+      this.setHoraRapida('entrada', '08:00');
+      this.setHoraRapida('salida', '14:00');
+      this.setRefrigerioRapido(null, null);
+    } else if (tipo === 'TARDE') {
+      if (!this.isEditMode && !this.turnoForm.value.nombre) this.turnoForm.patchValue({ nombre: 'Turno Tarde' });
+      this.setHoraRapida('entrada', '14:00');
+      this.setHoraRapida('salida', '20:00');
+      this.setRefrigerioRapido(null, null);
+    } else if (tipo === 'FULL_TIME') {
+      if (!this.isEditMode && !this.turnoForm.value.nombre) this.turnoForm.patchValue({ nombre: 'FULL TIME' });
+      this.setHoraRapida('entrada', '09:00');
+      this.setHoraRapida('salida', '19:00');
+      this.setRefrigerioRapido('13:00', '14:00');
+    } else if (tipo === 'COMPLETO') {
+      if (!this.isEditMode && !this.turnoForm.value.nombre) this.turnoForm.patchValue({ nombre: 'Jornada Completa' });
+      this.setHoraRapida('entrada', '08:00');
+      this.setHoraRapida('salida', '18:00');
+      this.setRefrigerioRapido('13:00', '14:00');
+    }
+  }
+
+  get resumenDuracionTurno(): string {
+    const ent = this.turnoForm.value.horaEntrada;
+    const sal = this.turnoForm.value.horaSalida;
+    if (!ent || !sal) return '';
+    const [eh, em] = ent.split(':').map(Number);
+    const [sh, sm] = sal.split(':').map(Number);
+    let minTotales = (sh * 60 + sm) - (eh * 60 + em);
+    let cruzaMedianoche = false;
+    if (minTotales < 0) {
+      minTotales += 24 * 60;
+      cruzaMedianoche = true;
+    }
+    let minRef = 0;
+    if (this.tieneRefrigerio && this.turnoForm.value.horaInicioRefrigerio && this.turnoForm.value.horaFinRefrigerio) {
+      const [rih, rim] = this.turnoForm.value.horaInicioRefrigerio.split(':').map(Number);
+      const [rfh, rfm] = this.turnoForm.value.horaFinRefrigerio.split(':').map(Number);
+      minRef = Math.max(0, (rfh * 60 + rfm) - (rih * 60 + rim));
+    }
+    const minEfectivos = Math.max(0, minTotales - minRef);
+    const hEf = Math.floor(minEfectivos / 60);
+    const mEf = minEfectivos % 60;
+    const textoEf = `${hEf}h${mEf > 0 ? ' ' + mEf + 'm' : ''} de trabajo efectivo`;
+    return cruzaMedianoche ? `${textoEf} (Turno nocturno: cruza medianoche)` : textoEf;
+  }
+
+  get esTurnoNocturno(): boolean {
+    const ent = this.turnoForm.value.horaEntrada;
+    const sal = this.turnoForm.value.horaSalida;
+    if (!ent || !sal) return false;
+    return ent > sal;
+  }
+
   showDialogToAdd() {
     this.isEditMode = false;
     this.currentTurnoId = null;
-    this.turnoForm.reset({ toleranciaMinutos: 0 });
+    this.tieneRefrigerio = true;
+    this.turnoForm.reset({
+      nombre: '',
+      horaEntrada: '08:00',
+      horaSalida: '18:00',
+      horaInicioRefrigerio: '13:00',
+      horaFinRefrigerio: '14:00',
+      toleranciaMinutos: 10
+    });
+    this.entradaUI = this.to12hUI('08:00', this.entradaUI);
+    this.salidaUI  = this.to12hUI('18:00', this.salidaUI);
+    this.refIniUI  = this.to12hUI('13:00', this.refIniUI);
+    this.refFinUI  = this.to12hUI('14:00', this.refFinUI);
     this.displayDialog = true;
   }
 
@@ -68,65 +226,68 @@ export class TurnosComponent implements OnInit {
     this.isEditMode = true;
     this.currentTurnoId = turno.id!;
 
-    // Parse string to Date for p-calendar
-    const parseTime = (timeStr: string) => {
-        const [hours, minutes] = timeStr.split(':').map(Number);
-        const d = new Date();
-        d.setHours(hours, minutes, 0, 0);
-        return d;
-    };
+    const ent24 = (turno.horaEntrada || '08:00').slice(0, 5);
+    const sal24 = (turno.horaSalida || '18:00').slice(0, 5);
+    const hasRef = !!(turno.horaInicioRefrigerio && turno.horaFinRefrigerio);
+    this.tieneRefrigerio = hasRef;
+    const refIni24 = hasRef ? turno.horaInicioRefrigerio!.slice(0, 5) : '13:00';
+    const refFin24 = hasRef ? turno.horaFinRefrigerio!.slice(0, 5) : '14:00';
+
+    this.entradaUI = this.to12hUI(ent24, this.entradaUI);
+    this.salidaUI  = this.to12hUI(sal24, this.salidaUI);
+    this.refIniUI  = this.to12hUI(refIni24, this.refIniUI);
+    this.refFinUI  = this.to12hUI(refFin24, this.refFinUI);
 
     this.turnoForm.patchValue({
       nombre: turno.nombre,
-      horaEntrada: parseTime(turno.horaEntrada),
-      horaSalida: parseTime(turno.horaSalida),
-      horaInicioRefrigerio: turno.horaInicioRefrigerio ? parseTime(turno.horaInicioRefrigerio) : null,
-      horaFinRefrigerio: turno.horaFinRefrigerio ? parseTime(turno.horaFinRefrigerio) : null,
-      toleranciaMinutos: turno.toleranciaMinutos
+      horaEntrada: ent24,
+      horaSalida: sal24,
+      horaInicioRefrigerio: hasRef ? refIni24 : null,
+      horaFinRefrigerio: hasRef ? refFin24 : null,
+      toleranciaMinutos: turno.toleranciaMinutos ?? 10
     });
     this.displayDialog = true;
   }
 
   save() {
     if (this.turnoForm.invalid) {
-      this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Complete los campos requeridos' });
+      this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Complete el nombre y horarios del turno' });
       return;
     }
 
     const formValue = this.turnoForm.value;
-    const formatTime = (d: Date | null | undefined) => {
-      if (!d) return null;
-      const pad = (n: number) => n.toString().padStart(2, '0');
-      return `${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+    const normalizeWithSeconds = (hhmm: string | null | undefined): string | null => {
+      if (!hhmm) return null;
+      return hhmm.length === 5 ? `${hhmm}:00` : hhmm;
     };
 
     const turnoData: Turno = {
-      nombre: formValue.nombre,
-      horaEntrada: formatTime(formValue.horaEntrada)!,
-      horaSalida: formatTime(formValue.horaSalida)!,
-      horaInicioRefrigerio: formatTime(formValue.horaInicioRefrigerio),
-      horaFinRefrigerio: formatTime(formValue.horaFinRefrigerio),
-      toleranciaMinutos: formValue.toleranciaMinutos,
+      nombre: formValue.nombre.trim(),
+      horaEntrada: normalizeWithSeconds(formValue.horaEntrada)!,
+      horaSalida: normalizeWithSeconds(formValue.horaSalida)!,
+      horaInicioRefrigerio: this.tieneRefrigerio ? normalizeWithSeconds(formValue.horaInicioRefrigerio) : null,
+      horaFinRefrigerio: this.tieneRefrigerio ? normalizeWithSeconds(formValue.horaFinRefrigerio) : null,
+      toleranciaMinutos: formValue.toleranciaMinutos ?? 0,
       estado: true
     };
 
     if (this.isEditMode && this.currentTurnoId) {
       this.turnoService.update(this.currentTurnoId, turnoData).subscribe({
         next: () => {
-          this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Turno actualizado' });
+          this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Turno actualizado correctamente' });
           this.loadTurnos();
           this.displayDialog = false;
         },
-        error: () => this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Error al actualizar' })
+        error: () => this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Error al actualizar el turno' })
       });
     } else {
       this.turnoService.create(turnoData).subscribe({
         next: () => {
-          this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Turno creado' });
+          this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Turno creado correctamente' });
           this.loadTurnos();
           this.displayDialog = false;
         },
-        error: () => this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Error al crear' })
+        error: () => this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Error al crear el turno' })
       });
     }
   }

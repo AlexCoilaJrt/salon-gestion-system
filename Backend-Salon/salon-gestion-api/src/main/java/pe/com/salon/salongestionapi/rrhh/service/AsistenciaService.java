@@ -19,6 +19,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AsistenciaService {
 
+    private static final java.time.ZoneId ZONE_PERU = java.time.ZoneId.of("America/Lima");
+
     private final AsistenciaRepository asistenciaRepository;
     private final EmpleadoRepository empleadoRepository;
 
@@ -54,7 +56,7 @@ public class AsistenciaService {
         RegistroAsistencia registro = asistenciaRepository.findByEmpleadoIdAndFecha(empleadoId, fecha)
                 .orElseThrow(() -> new ResourceNotFoundException("No existe registro de entrada para este empleado en la fecha indicada"));
 
-        registro.setHoraSalida(java.time.LocalTime.now());
+        registro.setHoraSalida(java.time.LocalTime.now(ZONE_PERU));
 
         // Marcar al empleado como Ausente al finalizar su jornada
         Empleado empleado = registro.getEmpleado();
@@ -73,7 +75,7 @@ public class AsistenciaService {
             throw new RuntimeException("El empleado se encuentra Inactivo en el sistema.");
         }
 
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(ZONE_PERU);
         java.util.Optional<RegistroAsistencia> registroOpt = asistenciaRepository.findByEmpleadoIdAndFecha(empleado.getId(), hoy);
 
         String accion = request.getAccion() != null ? request.getAccion().toUpperCase() : "ASISTENCIA";
@@ -86,7 +88,7 @@ public class AsistenciaService {
                     throw new RuntimeException("Ya has marcado tu salida, no puedes tomar descanso.");
                 }
                 if (registro.getHoraInicioDescanso() == null) {
-                    registro.setHoraInicioDescanso(java.time.LocalTime.now());
+                    registro.setHoraInicioDescanso(java.time.LocalTime.now(ZONE_PERU));
                     empleado.setDisponibilidad(pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad.EN_DESCANSO);
                     empleadoRepository.save(empleado);
                     asistenciaRepository.save(registro);
@@ -97,7 +99,7 @@ public class AsistenciaService {
                             .horaRegistro(registro.getHoraInicioDescanso())
                             .build();
                 } else if (registro.getHoraFinDescanso() == null) {
-                    registro.setHoraFinDescanso(java.time.LocalTime.now());
+                    registro.setHoraFinDescanso(java.time.LocalTime.now(ZONE_PERU));
                     empleado.setDisponibilidad(pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad.DISPONIBLE);
                     empleadoRepository.save(empleado);
                     asistenciaRepository.save(registro);
@@ -115,10 +117,10 @@ public class AsistenciaService {
                     throw new RuntimeException("Ya has registrado tu entrada y salida por hoy.");
                 }
                 if (registro.getHoraInicioDescanso() != null && registro.getHoraFinDescanso() == null) {
-                    registro.setHoraFinDescanso(java.time.LocalTime.now());
+                    registro.setHoraFinDescanso(java.time.LocalTime.now(ZONE_PERU));
                 }
                 
-                registro.setHoraSalida(java.time.LocalTime.now());
+                registro.setHoraSalida(java.time.LocalTime.now(ZONE_PERU));
                 empleado.setDisponibilidad(pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad.AUSENTE);
                 empleadoRepository.save(empleado);
                 asistenciaRepository.save(registro);
@@ -135,13 +137,13 @@ public class AsistenciaService {
                 throw new RuntimeException("Debes marcar tu entrada antes de tomar un descanso.");
             }
             // Registrar Entrada
-            java.time.LocalTime horaActual = java.time.LocalTime.now();
+            java.time.LocalTime horaActual = java.time.LocalTime.now(ZONE_PERU);
             int tardanzaMinutos = 0;
             TipoAsistencia tipo = TipoAsistencia.ASISTIO;
             
-            if (empleado.getTurno() != null) {
+            if (empleado.getTurno() != null && empleado.getTurno().getHoraEntrada() != null) {
                 java.time.LocalTime horaEsperada = empleado.getTurno().getHoraEntrada();
-                int tolerancia = empleado.getTurno().getToleranciaMinutos();
+                int tolerancia = empleado.getTurno().getToleranciaMinutos() != null ? empleado.getTurno().getToleranciaMinutos() : 0;
                 
                 long minutosRetraso = java.time.temporal.ChronoUnit.MINUTES.between(horaEsperada, horaActual);
                 if (minutosRetraso > tolerancia) {
@@ -185,22 +187,64 @@ public class AsistenciaService {
         res.setId(r.getId());
         res.setFecha(r.getFecha());
         res.setHoraEntrada(r.getHoraEntrada());
+        res.setHoraInicioDescanso(r.getHoraInicioDescanso());
+        res.setHoraFinDescanso(r.getHoraFinDescanso());
         res.setHoraSalida(r.getHoraSalida());
         res.setTardanzaMinutos(r.getTardanzaMinutos());
         res.setTipo(r.getTipo());
         res.setObservaciones(r.getObservaciones());
-        res.setEmpleadoId(r.getEmpleado().getId());
-        res.setEmpleadoNombreCompleto(r.getEmpleado().getNombres() + " " + r.getEmpleado().getApellidos());
-        
+
+        Empleado emp = r.getEmpleado();
+        res.setEmpleadoId(emp.getId());
+        res.setEmpleadoNombreCompleto(emp.getNombres() + " " + emp.getApellidos());
+        res.setEmpleadoDni(emp.getDni());
+
+        if (emp.getEspecialidades() != null && !emp.getEspecialidades().isEmpty()) {
+            res.setEspecialidades(emp.getEspecialidades().stream()
+                    .map(pe.com.salon.salongestionapi.rrhh.entity.Especialidad::getNombre)
+                    .collect(Collectors.joining(", ")));
+        } else {
+            res.setEspecialidades("General");
+        }
+
+        if (emp.getTurno() != null) {
+            res.setTurnoNombre(emp.getTurno().getNombre());
+            res.setTurnoHoraEntrada(emp.getTurno().getHoraEntrada());
+            res.setTurnoHoraSalida(emp.getTurno().getHoraSalida());
+            res.setTurnoHoraInicioRefrigerio(emp.getTurno().getHoraInicioRefrigerio());
+            res.setTurnoHoraFinRefrigerio(emp.getTurno().getHoraFinRefrigerio());
+            res.setTurnoToleranciaMinutos(emp.getTurno().getToleranciaMinutos());
+        } else {
+            res.setTurnoNombre("Sin Turno");
+        }
+
+        String obs = r.getObservaciones() != null ? r.getObservaciones().toUpperCase() : "";
+        if (obs.contains("ZKTECO") || obs.contains("BIOMÉTRICO") || obs.contains("BIOMETRICO") || obs.contains("SENSEFACE")) {
+            res.setOrigenMarcacion("BIOMETRICO");
+        } else if (obs.contains("AUTO") || obs.contains("NO MARCÓ")) {
+            res.setOrigenMarcacion("AUTOMATICO");
+        } else {
+            res.setOrigenMarcacion("KIOSKO");
+        }
+
         if (r.getHoraEntrada() != null && r.getHoraSalida() != null) {
             long totalMinutes = java.time.temporal.ChronoUnit.MINUTES.between(r.getHoraEntrada(), r.getHoraSalida());
+            if (r.getHoraInicioDescanso() != null && r.getHoraFinDescanso() != null) {
+                long descansoMin = Math.max(0, java.time.temporal.ChronoUnit.MINUTES.between(r.getHoraInicioDescanso(), r.getHoraFinDescanso()));
+                totalMinutes = Math.max(0, totalMinutes - descansoMin);
+            }
+            long hours = Math.max(0, totalMinutes) / 60;
+            long minutes = Math.max(0, totalMinutes) % 60;
+            res.setHorasTrabajadas(String.format("%dh %02dm", hours, minutes));
+        } else if (r.getHoraEntrada() != null) {
+            long totalMinutes = Math.max(0, java.time.temporal.ChronoUnit.MINUTES.between(r.getHoraEntrada(), java.time.LocalTime.now(ZONE_PERU)));
             long hours = totalMinutes / 60;
             long minutes = totalMinutes % 60;
-            res.setHorasTrabajadas(String.format("%dh %02dm", hours, minutes));
+            res.setHorasTrabajadas(String.format("%dh %02dm (En curso)", hours, minutes));
         } else {
             res.setHorasTrabajadas("-");
         }
-        
+
         return res;
     }
 }

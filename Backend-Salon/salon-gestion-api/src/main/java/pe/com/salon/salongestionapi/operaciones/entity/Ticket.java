@@ -26,6 +26,12 @@ public class Ticket {
     @Column(name = "fecha_emision", nullable = false)
     private LocalDateTime fechaEmision;
 
+    @Column(name = "fecha_inicio_atencion")
+    private LocalDateTime fechaInicioAtencion;
+
+    @Column(name = "fecha_fin_atencion")
+    private LocalDateTime fechaFinAtencion;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "metodo_pago", nullable = true, length = 30)
     private MetodoPago metodoPago;

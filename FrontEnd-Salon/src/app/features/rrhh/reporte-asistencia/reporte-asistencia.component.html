@@ -1,73 +1,293 @@
-<div class="card p-6 bg-white dark:bg-[#1e1e1e] rounded-xl shadow-sm border border-gray-100 dark:border-gray-800">
+<div class="card p-5 sm:p-6 bg-white dark:bg-[#1e1e1e] rounded-xl shadow-sm border border-gray-100 dark:border-gray-800">
   
-  <div class="flex justify-between items-center mb-6">
+  <!-- Header & Controles -->
+  <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
     <div>
-      <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100">Control de Asistencia (Reportes)</h2>
-      <p class="text-sm text-gray-500 dark:text-gray-400">Revisa las marcaciones, tardanzas y horas de tu personal.</p>
+      <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100">Control de Asistencia y Seguimiento de Turnos</h2>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Monitorea en vivo el horario asignado, entrada, refrigerio, salida y tardanzas de cada especialista.</p>
     </div>
     
-    <div class="flex flex-col sm:flex-row gap-4">
+    <div class="flex flex-wrap items-center gap-3">
       <div class="flex bg-gray-100 dark:bg-[#252525] p-1 rounded-lg">
-        <button class="px-4 py-2 rounded-md text-sm font-bold transition-colors"
+        <button class="px-3.5 py-2 rounded-md text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5"
+                [ngClass]="vistaActiva === 'hoy' ? 'bg-white dark:bg-[#3d3d3d] text-[#bca028] shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
+                (click)="vistaActiva = 'hoy'">
+          <i class="pi pi-clock text-xs"></i> Turnos de Hoy (En Vivo)
+        </button>
+        <button class="px-3.5 py-2 rounded-md text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5"
                 [ngClass]="vistaActiva === 'detallado' ? 'bg-white dark:bg-[#3d3d3d] text-[#bca028] shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-                (click)="vistaActiva = 'detallado'">Detallado</button>
-        <button class="px-4 py-2 rounded-md text-sm font-bold transition-colors"
+                (click)="vistaActiva = 'detallado'">
+          <i class="pi pi-list text-xs"></i> Historial Detallado
+        </button>
+        <button class="px-3.5 py-2 rounded-md text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5"
                 [ngClass]="vistaActiva === 'consolidado' ? 'bg-white dark:bg-[#3d3d3d] text-[#bca028] shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-                (click)="vistaActiva = 'consolidado'">Consolidado</button>
+                (click)="vistaActiva = 'consolidado'">
+          <i class="pi pi-chart-bar text-xs"></i> Consolidado
+        </button>
       </div>
-      <div class="flex items-center gap-2">
+
+      <div class="flex items-center gap-2" *ngIf="vistaActiva !== 'hoy'">
         <p-calendar [(ngModel)]="fechaInicio" [showIcon]="true" dateFormat="dd/mm/yy" appendTo="body"></p-calendar>
         <span class="text-gray-500">-</span>
         <p-calendar [(ngModel)]="fechaFin" [showIcon]="true" dateFormat="dd/mm/yy" appendTo="body"></p-calendar>
         <button pButton icon="pi pi-search" (click)="loadReporte()" class="p-button-outlined p-button-secondary"></button>
       </div>
+
+      <button pButton icon="pi pi-refresh" title="Actualizar Marcaciones" (click)="loadReporte()" class="p-button-outlined p-button-secondary"></button>
       <button pButton icon="pi pi-id-card" label="SenseFace 3A" class="p-button-outlined border-sky-500 text-sky-500 hover:bg-sky-50 dark:hover:bg-sky-950/20 font-bold" (click)="abrirModalBiometrico()"></button>
       <button pButton icon="pi pi-desktop" label="Kiosko" class="p-button-primary bg-[#bca028] hover:bg-[#d9bd72] border-none shadow-lg shadow-[#bca028]/30" (click)="abrirKiosko()"></button>
     </div>
   </div>
 
+  <!-- =========================================================================
+       VISTA 1: MONITOR EN VIVO DE TURNOS Y MARCACIONES DE HOY
+       ========================================================================= -->
+  <div *ngIf="vistaActiva === 'hoy'">
+    <!-- Tarjetas KPI del Día -->
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-5">
+      <div class="p-3.5 rounded-xl bg-gray-50 dark:bg-[#252525] border border-gray-200 dark:border-gray-800">
+        <div class="text-xs text-gray-500 dark:text-gray-400 font-medium">Total Especialistas</div>
+        <div class="text-xl font-black text-gray-800 dark:text-gray-100 mt-1">{{ monitorHoy.length }}</div>
+      </div>
+      <div class="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40">
+        <div class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold">Marcaron Entrada Hoy</div>
+        <div class="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">{{ kpiPresentesHoy }}</div>
+      </div>
+      <div class="p-3.5 rounded-xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-200/60 dark:border-sky-800/40">
+        <div class="text-xs text-sky-700 dark:text-sky-400 font-semibold">En Refrigerio Ahora</div>
+        <div class="text-xl font-black text-sky-600 dark:text-sky-400 mt-1">{{ kpiEnRefrigerioHoy }}</div>
+      </div>
+      <div class="p-3.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-800/40">
+        <div class="text-xs text-amber-700 dark:text-amber-400 font-semibold">Con Tardanza Hoy</div>
+        <div class="text-xl font-black text-amber-600 dark:text-amber-400 mt-1">{{ kpiTardanzasHoy }}</div>
+      </div>
+      <div class="p-3.5 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/60 dark:border-rose-800/40 col-span-2 sm:col-span-1">
+        <div class="text-xs text-rose-700 dark:text-rose-400 font-semibold">Pendientes de Marcar</div>
+        <div class="text-xl font-black text-rose-600 dark:text-rose-400 mt-1">{{ kpiPendientesHoy }}</div>
+      </div>
+    </div>
+
+    <!-- Tabla Completa de Turnos y Marcaciones de Hoy por Empleado -->
+    <p-table [value]="monitorHoy" [loading]="loading" [paginator]="true" [rows]="10" [rowsPerPageOptions]="[5,10,20,50]" responsiveLayout="scroll" styleClass="p-datatable-sm p-datatable-striped">
+      <ng-template pTemplate="header">
+        <tr>
+          <th style="min-width: 210px">Especialista / DNI</th>
+          <th style="min-width: 195px">Turno y Horario Asignado</th>
+          <th style="min-width: 150px">1. Entrada (Real vs Prog.)</th>
+          <th style="min-width: 165px">2. Refrigerio (Inicio - Fin)</th>
+          <th style="min-width: 150px">3. Salida (Real vs Prog.)</th>
+          <th style="min-width: 115px">Tiempo Trab.</th>
+          <th style="min-width: 150px">Medio / Estado Hoy</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-m>
+        <tr>
+          <!-- Especialista -->
+          <td>
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-[#bca028] font-bold text-xs shrink-0">
+                {{ m.nombreCompleto.charAt(0).toUpperCase() }}
+              </div>
+              <div class="flex flex-col">
+                <span class="font-bold text-gray-900 dark:text-gray-100 text-sm">{{ m.nombreCompleto }}</span>
+                <span class="text-xs text-gray-500">DNI: <b>{{ m.dni }}</b> · {{ m.especialidades }}</span>
+              </div>
+            </div>
+          </td>
+
+          <!-- Turno y Horario Asignado -->
+          <td>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-bold text-[#bca028] text-xs sm:text-sm">{{ m.turnoNombre }}</span>
+              <span *ngIf="m.turnoHoraEntrada && m.turnoHoraSalida" class="text-xs text-gray-600 dark:text-gray-300 font-medium">
+                <i class="pi pi-clock text-[10px] mr-1"></i>{{ '1970-01-01T' + m.turnoHoraEntrada | date:'shortTime' }} a {{ '1970-01-01T' + m.turnoHoraSalida | date:'shortTime' }}
+              </span>
+              <span *ngIf="m.turnoHoraInicioRefrigerio && m.turnoHoraFinRefrigerio" class="text-[11px] text-amber-600 dark:text-amber-400">
+                Refrig. prog: {{ '1970-01-01T' + m.turnoHoraInicioRefrigerio | date:'shortTime' }} - {{ '1970-01-01T' + m.turnoHoraFinRefrigerio | date:'shortTime' }}
+              </span>
+              <span *ngIf="!m.turnoHoraEntrada" class="text-xs text-red-400 italic">Sin horario configurado</span>
+            </div>
+          </td>
+
+          <!-- 1. Entrada -->
+          <td>
+            <div class="flex flex-col gap-0.5">
+              <ng-container *ngIf="m.horaEntradaReal; else sinEntrada">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-emerald-600 dark:text-emerald-400 font-black text-sm">
+                    {{ '1970-01-01T' + m.horaEntradaReal | date:'shortTime' }}
+                  </span>
+                  <span *ngIf="m.tardanzaMinutos === 0" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    Puntual
+                  </span>
+                  <span *ngIf="m.tardanzaMinutos > 0" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-500">
+                    +{{ m.tardanzaMinutos }} min
+                  </span>
+                </div>
+                <span *ngIf="m.turnoHoraEntrada" class="text-[11px] text-gray-400">
+                  Prog: {{ '1970-01-01T' + m.turnoHoraEntrada | date:'shortTime' }} (Tol. {{ m.turnoToleranciaMinutos }}m)
+                </span>
+              </ng-container>
+              <ng-template #sinEntrada>
+                <span class="text-xs text-gray-400 font-medium">--:-- (Sin marcar)</span>
+                <span *ngIf="m.turnoHoraEntrada" class="text-[11px] text-gray-400">
+                  Debía entrar: {{ '1970-01-01T' + m.turnoHoraEntrada | date:'shortTime' }}
+                </span>
+              </ng-template>
+            </div>
+          </td>
+
+          <!-- 2. Refrigerio -->
+          <td>
+            <div class="flex flex-col gap-0.5">
+              <ng-container *ngIf="m.horaInicioDescansoReal; else refProgramado">
+                <div class="text-xs font-bold text-sky-600 dark:text-sky-400">
+                  {{ '1970-01-01T' + m.horaInicioDescansoReal | date:'shortTime' }}
+                  <span> → </span>
+                  <span *ngIf="m.horaFinDescansoReal" class="text-emerald-600 dark:text-emerald-400">
+                    {{ '1970-01-01T' + m.horaFinDescansoReal | date:'shortTime' }}
+                  </span>
+                  <span *ngIf="!m.horaFinDescansoReal" class="text-amber-500 animate-pulse">En refrigerio...</span>
+                </div>
+              </ng-container>
+              <ng-template #refProgramado>
+                <span *ngIf="m.turnoHoraInicioRefrigerio && m.turnoHoraFinRefrigerio" class="text-xs text-gray-500 dark:text-gray-400">
+                  Prog: {{ '1970-01-01T' + m.turnoHoraInicioRefrigerio | date:'shortTime' }} - {{ '1970-01-01T' + m.turnoHoraFinRefrigerio | date:'shortTime' }}
+                </span>
+                <span *ngIf="!m.turnoHoraInicioRefrigerio" class="text-xs text-gray-400">--:--</span>
+              </ng-template>
+            </div>
+          </td>
+
+          <!-- 3. Salida -->
+          <td>
+            <div class="flex flex-col gap-0.5">
+              <ng-container *ngIf="m.horaSalidaReal; else sinSalida">
+                <span class="text-rose-600 dark:text-rose-400 font-black text-sm">
+                  {{ '1970-01-01T' + m.horaSalidaReal | date:'shortTime' }}
+                </span>
+                <span *ngIf="m.turnoHoraSalida" class="text-[11px] text-gray-400">
+                  Prog: {{ '1970-01-01T' + m.turnoHoraSalida | date:'shortTime' }}
+                </span>
+              </ng-container>
+              <ng-template #sinSalida>
+                <span *ngIf="m.horaEntradaReal" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">En turno activo...</span>
+                <span *ngIf="!m.horaEntradaReal" class="text-xs text-gray-400">--:--</span>
+                <span *ngIf="m.turnoHoraSalida" class="text-[11px] text-gray-400">
+                  Sale: {{ '1970-01-01T' + m.turnoHoraSalida | date:'shortTime' }}
+                </span>
+              </ng-template>
+            </div>
+          </td>
+
+          <!-- Tiempo Trabajado -->
+          <td class="font-bold text-xs sm:text-sm text-gray-700 dark:text-gray-300">
+            {{ m.horasTrabajadas }}
+          </td>
+
+          <!-- Medio / Estado Hoy -->
+          <td>
+            <div class="flex flex-col items-start gap-1">
+              <p-tag *ngIf="m.estadoJornada === 'EN_JORNADA'" severity="success" value="TRABAJANDO"></p-tag>
+              <p-tag *ngIf="m.estadoJornada === 'EN_REFRIGERIO'" severity="info" value="EN REFRIGERIO"></p-tag>
+              <p-tag *ngIf="m.estadoJornada === 'FINALIZADO'" severity="secondary" value="SALIDA MARCADA"></p-tag>
+              <p-tag *ngIf="m.estadoJornada === 'PENDIENTE'" severity="warning" value="SIN MARCAR HOY"></p-tag>
+              <p-tag *ngIf="m.estadoJornada === 'SIN_TURNO'" severity="danger" value="SIN TURNO"></p-tag>
+
+              <span *ngIf="m.origenMarcacion === 'BIOMETRICO'" class="inline-flex items-center gap-1 text-[10px] font-bold text-sky-500">
+                <i class="pi pi-id-card text-[10px]"></i> ZKTeco SenseFace 3A
+              </span>
+              <span *ngIf="m.origenMarcacion === 'KIOSKO'" class="inline-flex items-center gap-1 text-[10px] font-bold text-[#bca028]">
+                <i class="pi pi-desktop text-[10px]"></i> Kiosko Web
+              </span>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+
+  <!-- =========================================================================
+       VISTA 2: HISTORIAL DETALLADO POR RANGO DE FECHAS
+       ========================================================================= -->
   <p-table *ngIf="vistaActiva === 'detallado'" [value]="registros" [loading]="loading" [paginator]="true" [rows]="10" [rowsPerPageOptions]="[5,10,20,50]" responsiveLayout="scroll" styleClass="p-datatable-sm p-datatable-striped">
     <ng-template pTemplate="header">
       <tr>
-        <th>Fecha</th>
-        <th>Empleado</th>
-        <th>Entrada</th>
-        <th>Salida</th>
-        <th>Horas Trab.</th>
-        <th>Tardanza</th>
-        <th>Estado</th>
+        <th style="min-width: 100px">Fecha</th>
+        <th style="min-width: 200px">Empleado / DNI</th>
+        <th style="min-width: 185px">Turno y Horario</th>
+        <th style="min-width: 120px">Entrada</th>
+        <th style="min-width: 145px">Refrigerio</th>
+        <th style="min-width: 120px">Salida</th>
+        <th style="min-width: 110px">Horas Trab.</th>
+        <th style="min-width: 95px">Tardanza</th>
+        <th style="min-width: 135px">Medio / Estado</th>
       </tr>
     </ng-template>
     <ng-template pTemplate="body" let-reg>
       <tr>
         <td class="font-medium text-gray-700 dark:text-gray-300">{{reg.fecha | date:'dd/MM/yyyy'}}</td>
-        <td class="font-bold text-gray-900 dark:text-gray-100">{{reg.empleadoNombreCompleto}}</td>
-        <td class="text-green-600 dark:text-green-400 font-medium">{{ reg.horaEntrada ? ('1970-01-01T' + reg.horaEntrada | date:'shortTime') : '--:--' }}</td>
-        <td class="text-red-600 dark:text-red-400 font-medium">{{ reg.horaSalida ? ('1970-01-01T' + reg.horaSalida | date:'shortTime') : '--:--' }}</td>
-        <td class="font-bold text-gray-700 dark:text-gray-300">{{ reg.horasTrabajadas || '-' }}</td>
         <td>
-          <span *ngIf="reg.tardanzaMinutos > 0" class="text-red-500 font-bold">{{reg.tardanzaMinutos}} min</span>
-          <span *ngIf="reg.tardanzaMinutos === 0" class="text-gray-400">-</span>
+          <div class="flex flex-col">
+            <span class="font-bold text-gray-900 dark:text-gray-100">{{reg.empleadoNombreCompleto}}</span>
+            <span class="text-xs text-gray-500" *ngIf="reg.empleadoDni">DNI: {{reg.empleadoDni}} · {{reg.especialidades}}</span>
+          </div>
         </td>
         <td>
-          <p-tag [severity]="reg.tipo === 'ASISTIO' ? 'success' : (reg.tipo === 'TARDANZA' ? 'warning' : 'danger')" 
-                 [value]="reg.tipo">
-          </p-tag>
+          <div class="flex flex-col">
+            <span class="font-bold text-xs text-[#bca028]">{{reg.turnoNombre || 'Sin Turno'}}</span>
+            <span *ngIf="reg.turnoHoraEntrada && reg.turnoHoraSalida" class="text-[11px] text-gray-500">
+              {{ '1970-01-01T' + reg.turnoHoraEntrada | date:'shortTime' }} - {{ '1970-01-01T' + reg.turnoHoraSalida | date:'shortTime' }}
+            </span>
+          </div>
+        </td>
+        <td class="text-green-600 dark:text-green-400 font-bold">
+          {{ reg.horaEntrada ? ('1970-01-01T' + reg.horaEntrada | date:'shortTime') : '--:--' }}
+        </td>
+        <td class="text-sky-600 dark:text-sky-400 text-xs font-medium">
+          <span *ngIf="reg.horaInicioDescanso">
+            {{ '1970-01-01T' + reg.horaInicioDescanso | date:'shortTime' }} - {{ reg.horaFinDescanso ? ('1970-01-01T' + reg.horaFinDescanso | date:'shortTime') : '...' }}
+          </span>
+          <span *ngIf="!reg.horaInicioDescanso" class="text-gray-400">--:--</span>
+        </td>
+        <td class="text-red-600 dark:text-red-400 font-bold">
+          {{ reg.horaSalida ? ('1970-01-01T' + reg.horaSalida | date:'shortTime') : '--:--' }}
+        </td>
+        <td class="font-bold text-gray-700 dark:text-gray-300">{{ reg.horasTrabajadas || '-' }}</td>
+        <td>
+          <span *ngIf="reg.tardanzaMinutos > 0" class="text-red-500 font-bold">+{{reg.tardanzaMinutos}} min</span>
+          <span *ngIf="!reg.tardanzaMinutos || reg.tardanzaMinutos === 0" class="text-emerald-600 dark:text-emerald-400 text-xs font-semibold">Puntual</span>
+        </td>
+        <td>
+          <div class="flex flex-col items-start gap-1">
+            <p-tag [severity]="reg.tipo === 'ASISTIO' ? 'success' : (reg.tipo === 'TARDANZA' ? 'warning' : 'danger')" 
+                   [value]="reg.tipo">
+            </p-tag>
+            <span *ngIf="reg.origenMarcacion === 'BIOMETRICO'" class="text-[10px] text-sky-500 font-bold">
+              <i class="pi pi-id-card text-[9px]"></i> SenseFace 3A
+            </span>
+            <span *ngIf="reg.origenMarcacion === 'KIOSKO'" class="text-[10px] text-[#bca028] font-bold">
+              <i class="pi pi-desktop text-[9px]"></i> Kiosko
+            </span>
+          </div>
         </td>
       </tr>
     </ng-template>
     <ng-template pTemplate="emptymessage">
       <tr>
-        <td colspan="7" class="text-center p-6 text-gray-500 dark:text-gray-400">No hay registros en este rango de fechas.</td>
+        <td colspan="9" class="text-center p-6 text-gray-500 dark:text-gray-400">No hay registros en este rango de fechas.</td>
       </tr>
     </ng-template>
   </p-table>
 
-  <!-- Tabla Consolidado -->
+  <!-- =========================================================================
+       VISTA 3: CONSOLIDADO
+       ========================================================================= -->
   <p-table *ngIf="vistaActiva === 'consolidado'" [value]="consolidado" [loading]="loading" [paginator]="true" [rows]="10" [rowsPerPageOptions]="[5,10,20,50]" responsiveLayout="scroll" styleClass="p-datatable-sm p-datatable-gridlines mt-4">
     <ng-template pTemplate="header">
       <tr>
         <th class="bg-gray-50 dark:bg-[#252525] uppercase text-xs">Empleado</th>
+        <th class="bg-gray-50 dark:bg-[#252525] uppercase text-xs">Turno Asignado</th>
         <th class="bg-gray-50 dark:bg-[#252525] uppercase text-xs text-center text-blue-600">Días Laborados</th>
         <th class="bg-gray-50 dark:bg-[#252525] uppercase text-xs text-center text-red-500">Tardanzas (Veces)</th>
         <th class="bg-gray-50 dark:bg-[#252525] uppercase text-xs text-center text-red-500">Minutos Acumulados</th>
@@ -77,6 +297,7 @@
     <ng-template pTemplate="body" let-emp>
       <tr>
         <td class="font-bold text-gray-900 dark:text-gray-100">{{emp.empleadoNombreCompleto}}</td>
+        <td class="text-xs font-bold text-[#bca028]">{{emp.turnoNombre}}</td>
         <td class="text-center font-bold text-blue-600 dark:text-blue-400">{{emp.diasLaborados}}</td>
         <td class="text-center font-bold" [ngClass]="emp.tardanzasVeces > 0 ? 'text-red-500' : 'text-gray-400'">{{emp.tardanzasVeces}}</td>
         <td class="text-center font-bold" [ngClass]="emp.minutosTardanzaTotal > 0 ? 'text-red-500' : 'text-gray-400'">{{emp.minutosTardanzaTotal}} min</td>
@@ -85,13 +306,12 @@
     </ng-template>
     <ng-template pTemplate="emptymessage">
       <tr>
-        <td colspan="5" class="text-center p-6 text-gray-500 dark:text-gray-400">No hay datos consolidados.</td>
+        <td colspan="6" class="text-center p-6 text-gray-500 dark:text-gray-400">No hay datos consolidados.</td>
       </tr>
     </ng-template>
   </p-table>
 
 </div>
-
 
 <p-toast></p-toast>
 <app-biometrico-modal [(visible)]="displayBiometricoModal" (visibleChange)="!$event && loadReporte()"></app-biometrico-modal>

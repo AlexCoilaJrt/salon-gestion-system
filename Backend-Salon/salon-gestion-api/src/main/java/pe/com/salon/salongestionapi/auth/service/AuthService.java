@@ -32,7 +32,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @Service
-@Transactional
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
@@ -64,25 +63,41 @@ public class AuthService {
     public LoginResponse login(LoginRequest request, HttpServletRequest httpRequest) {
         String ipAddress = HttpUtils.getClientIpAddress(httpRequest);
         String userAgent = HttpUtils.getUserAgent(httpRequest);
+        String normalizedUsername = request.getUsername() != null ? request.getUsername().trim().toLowerCase() : "";
 
-        log.info("Login attempt for user: {} from IP: {}", request.getUsername(), ipAddress);
+        log.info("Login attempt for user: {} from IP: {}", normalizedUsername, ipAddress);
 
-        if (securityMonitorService.isIpBlocked(ipAddress)) {
-            int remainingAttempts = securityMonitorService.getRemainingAttempts(ipAddress);
-            var unblockTime = securityMonitorService.getUnblockTime(ipAddress);
-            securityMonitorService.registerFailedAttempt(request.getUsername(), ipAddress, userAgent,
-                    FailureReason.IP_BLOCKED);
-            throw new AuthException("IP bloqueada temporalmente.", remainingAttempts, true, unblockTime);
+        boolean userCurrentlyBlocked = securityMonitorService.hasExcessiveFailedAttempts(normalizedUsername);
+
+        // Verificar si quien intenta entrar es un ADMIN / SUPERADMIN de respaldo
+        Usuario candidateUser = usuarioRepository.findByLoginWithRoles(request.getUsername()).orElse(null);
+        boolean isAdminUser = candidateUser != null && candidateUser.getRoles() != null
+                && candidateUser.getRoles().stream()
+                        .anyMatch(r -> "ADMIN".equalsIgnoreCase(r.getName())
+                                || "ADMINISTRADOR".equalsIgnoreCase(r.getName())
+                                || "SUPERADMIN".equalsIgnoreCase(r.getName()));
+
+        // Si ese usuario específico superó los 5 intentos fallidos y NO es Admin/SuperAdmin, bloquear solo ese usuario (sin tumbar todo el salón)
+        if (userCurrentlyBlocked && !isAdminUser) {
+            int remainingAttempts = securityMonitorService.getRemainingAttempts(normalizedUsername);
+            var unblockTime = securityMonitorService.getUnblockTime(normalizedUsername);
+            throw new AuthException(
+                    "Acceso bloqueado temporalmente para '" + normalizedUsername + "' por múltiples intentos fallidos. Solicite al Administrador desbloquearlo en Gestión de Usuarios.",
+                    remainingAttempts, true, unblockTime);
         }
 
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
         } catch (AuthenticationException e) {
-            securityMonitorService.registerFailedAttempt(request.getUsername(), ipAddress, userAgent,
-                    FailureReason.INVALID_CREDENTIALS);
-            int remainingAttempts = securityMonitorService.getRemainingAttempts(ipAddress);
-            String message = remainingAttempts == 0 ? "IP bloqueada." : "Credenciales inválidas.";
+            if (!userCurrentlyBlocked) {
+                securityMonitorService.registerFailedAttempt(normalizedUsername, ipAddress, userAgent,
+                        FailureReason.INVALID_CREDENTIALS);
+            }
+            int remainingAttempts = securityMonitorService.getRemainingAttempts(normalizedUsername);
+            String message = remainingAttempts == 0
+                    ? "Acceso bloqueado temporalmente para '" + normalizedUsername + "' tras 5 intentos fallidos. Un Administrador puede desbloquearlo desde Gestión de Usuarios."
+                    : "Credenciales inválidas. Intentos restantes: " + remainingAttempts;
             throw new AuthException(message, remainingAttempts, remainingAttempts == 0, null);
         }
 
@@ -129,6 +144,7 @@ public class AuthService {
                 .build();
     }
 
+    @Transactional
     public RegisterResponse register(RegisterRequest request) {
         if (usuarioRepository.existsByUsername(request.getUsername())) {
             throw new ValidationException("El nombre de usuario ya existe.");
@@ -210,6 +226,7 @@ public class AuthService {
                 .build();
     }
 
+    @Transactional
     public void updateAvatar(pe.com.salon.salongestionapi.auth.service.dto.AvatarUpdateRequest request, String token) {
         String username = jwtService.extractUsername(token);
         Usuario user = usuarioRepository.findByLoginWithRoles(username)

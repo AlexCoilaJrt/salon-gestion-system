@@ -34,7 +34,7 @@ En la raíz de este proyecto tienes scripts listos para usar sin tocar la consol
 ## 🚀 3. Comandos de Docker Compose (Los más Importantes)
 
 Docker Compose se ejecuta siempre desde la carpeta donde se encuentra tu archivo `docker-compose.yml`.
-
+<!--  -->
 ### Iniciar y Detener Servicios
 
 ```bash

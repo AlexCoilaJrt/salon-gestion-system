@@ -53,9 +53,13 @@ public class DataSeeder implements CommandLineRunner {
     private final ServicioRepository servicioRepository;
     private final ProductoRepository productoRepository;
     private final EspecialidadRepository especialidadRepository;
+    private final pe.com.salon.salongestionapi.security.repository.IntrusionAttemptRepository intrusionAttemptRepository;
 
     @Value("${app.seed.admin-password}")
     private String adminPassword;
+
+    @Value("${app.seed.superadmin-password:SuperAdmin2026*}")
+    private String superAdminPassword;
 
     @Value("${app.seed.cajero-password}")
     private String cajeroPassword;
@@ -86,6 +90,9 @@ public class DataSeeder implements CommandLineRunner {
                 jdbcTemplate.execute("ALTER TABLE ticket_detalle ADD COLUMN IF NOT EXISTS comision_monto NUMERIC(10,2);");
                 jdbcTemplate.execute("ALTER TABLE turno ADD COLUMN IF NOT EXISTS hora_inicio_refrigerio TIME;");
                 jdbcTemplate.execute("ALTER TABLE turno ADD COLUMN IF NOT EXISTS hora_fin_refrigerio TIME;");
+                jdbcTemplate.execute("ALTER TABLE ticket ADD COLUMN IF NOT EXISTS fecha_inicio_atencion TIMESTAMP;");
+                jdbcTemplate.execute("ALTER TABLE ticket ADD COLUMN IF NOT EXISTS fecha_fin_atencion TIMESTAMP;");
+                jdbcTemplate.execute("UPDATE ticket SET fecha_inicio_atencion = fecha_emision WHERE fecha_inicio_atencion IS NULL;");
                 log.info("Migración de tipo_remuneracion y columnas de comision en ticket_detalle ejecutada correctamente.");
             } catch (Exception ex) {
                 log.warn("No se pudo migrar tipo_remuneracion en empleado: {}", ex.getMessage());
@@ -162,8 +169,17 @@ public class DataSeeder implements CommandLineRunner {
         // 4. Crear Usuarios por Defecto
         // Sólo se crean si no existen: no se sobrescribe la contraseña que el administrador haya cambiado
         createUserIfNotFound("admin@salon.com", adminPassword, Set.of(roleAdmin));
+        createUserIfNotFound("superadmin@salon.com", superAdminPassword, Set.of(roleAdmin));
         createUserIfNotFound("caja@salon.com", cajeroPassword, Set.of(roleCajero));
         createUserIfNotFound("juan@salon.com", barberoPassword, Set.of(roleBarbero));
+
+        // Limpiar bloqueos de IP antiguos o atascados al iniciar el servidor
+        try {
+            intrusionAttemptRepository.deleteAllInBatch();
+            log.info("Intentos de intrusión previos limpiados al iniciar.");
+        } catch (Exception ex) {
+            log.debug("No se requirió limpieza de intentos de intrusión: {}", ex.getMessage());
+        }
 
         // 5. Crear Empresa por Defecto
         createEmpresaIfNotFound("Mi Salón VIP", "Mi Salón S.A.C.", "20123456789");
@@ -268,20 +284,26 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private Role createRoleIfNotFound(String name, String description, AccesoMain acceso, Set<Permission> permissions) {
-        return roleRepository.findAll().stream()
+        Optional<Role> existing = roleRepository.findAll().stream()
                 .filter(r -> r.getName().equals(name))
-                .findFirst()
-                .orElseGet(() -> {
-                    Role role = Role.builder()
-                            .name(name)
-                            .description(description)
-                            .acceso(acceso)
-                            .active(true)
-                            .build();
-                    // Importante: Setear los permisos antes de guardar para persistir la tabla intermedia
-                    role.setPermissions(new HashSet<>(permissions));
-                    return roleRepository.save(role);
-                });
+                .findFirst();
+        if (existing.isPresent()) {
+            Role role = existing.get();
+            if ("ADMIN".equalsIgnoreCase(name)) {
+                role.setPermissions(new HashSet<>(permissions));
+                role.setActive(true);
+                return roleRepository.save(role);
+            }
+            return role;
+        }
+        Role role = Role.builder()
+                .name(name)
+                .description(description)
+                .acceso(acceso)
+                .active(true)
+                .build();
+        role.setPermissions(new HashSet<>(permissions));
+        return roleRepository.save(role);
     }
 
     private Usuario createUserIfNotFound(String email, String password, Set<Role> roles) {

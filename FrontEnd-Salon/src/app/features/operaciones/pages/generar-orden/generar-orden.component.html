@@ -52,7 +52,12 @@
         <span class="selected-header-title">
           <i class="pi pi-sliders-h mr-1 text-[#bca028]"></i> Ajuste de Servicios
         </span>
-        <span class="selected-header-count">({{ seleccionados().length }})</span>
+        <span class="selected-header-count flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-amber-500/20 text-[#f3d467] text-[10px] font-bold">
+            <i class="pi pi-clock text-[9px] mr-0.5"></i> {{ duracionTotalMinutos() }} min total
+          </span>
+          <span>({{ seleccionados().length }})</span>
+        </span>
       </div>
 
       <div class="selected-items-list">

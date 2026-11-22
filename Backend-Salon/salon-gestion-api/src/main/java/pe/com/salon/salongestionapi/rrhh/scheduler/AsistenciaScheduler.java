@@ -19,6 +19,8 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class AsistenciaScheduler {
 
+    private static final java.time.ZoneId ZONE_PERU = java.time.ZoneId.of("America/Lima");
+
     private final EmpleadoRepository empleadoRepository;
     private final AsistenciaRepository asistenciaRepository;
     private final pe.com.salon.salongestionapi.rrhh.service.EmpleadoService empleadoService;
@@ -28,6 +30,7 @@ public class AsistenciaScheduler {
      * según su horario de turno y hora de refrigerio.
      */
     @Scheduled(fixedRate = 60000)
+    @org.springframework.transaction.annotation.Transactional
     public void sincronizarDisponibilidadPorHorarios() {
         try {
             List<Empleado> todos = empleadoRepository.findAll();
@@ -44,10 +47,11 @@ public class AsistenciaScheduler {
      * Revisa qué empleados con estado ACTIVO y que tengan un Turno asignado
      * no han marcado asistencia el día de hoy, y les genera un registro de AUSENCIA.
      */
-    @Scheduled(cron = "0 59 23 * * ?")
+    @Scheduled(cron = "0 59 23 * * ?", zone = "America/Lima")
+    @org.springframework.transaction.annotation.Transactional
     public void procesarAusenciasDiarias() {
         log.info("Iniciando procesamiento automático de ausencias...");
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(ZONE_PERU);
 
         // Obtener todos los empleados activos
         List<Empleado> empleadosActivos = empleadoRepository.findByEstadoTrue();

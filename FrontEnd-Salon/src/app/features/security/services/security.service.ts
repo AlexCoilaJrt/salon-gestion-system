@@ -35,14 +35,37 @@ export interface ApiResponse<T> {
   data: T;
 }
 
+export interface IntrusionAttemptDTO {
+  ipAddress: string;
+  username: string;
+  totalIntentos: number;
+  ultimoIntento: string;
+  tiempoDesbloqueo: string;
+  motivoBloqueo: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class SecurityService {
   private readonly ROLES_API_URL = 'http://localhost:8080/api/roles';
   private readonly PERMISSIONS_API_URL = 'http://localhost:8080/api/permissions';
+  private readonly SECURITY_API_URL = 'http://localhost:8080/api/security';
 
   constructor(private http: HttpClient) {}
+
+  // --- BLOQUEO DE IPs ---
+  getIPsBloqueadas(): Observable<IntrusionAttemptDTO[]> {
+    return this.http.get<IntrusionAttemptDTO[]>(`${this.SECURITY_API_URL}/intruso/bloqueadas`);
+  }
+
+  desbloquearIP(ip: string, motivo: string = 'Desbloqueo manual desde Gestión de Usuarios'): Observable<any> {
+    return this.http.post(`${this.SECURITY_API_URL}/intruso/desbloquear`, { ip, motivo });
+  }
+
+  desbloquearTodasLasIPs(): Observable<any> {
+    return this.http.post(`${this.SECURITY_API_URL}/intruso/desbloquear-todas`, {});
+  }
 
   // --- ROLES ---
   getRoles(page: number = 0, size: number = 10): Observable<ApiResponse<PageResponse<Role>>> {

@@ -27,6 +27,7 @@ public class EmpleadoService {
     private final EspecialidadRepository especialidadRepository;
     private final pe.com.salon.salongestionapi.rrhh.repository.TurnoRepository turnoRepository;
     private final pe.com.salon.salongestionapi.rrhh.repository.AsistenciaRepository asistenciaRepository;
+    private final pe.com.salon.salongestionapi.rrhh.service.biometrico.BiometricoService biometricoService;
 
     private static final java.time.ZoneId ZONE_PERU = java.time.ZoneId.of("America/Lima");
 
@@ -98,6 +99,8 @@ public class EmpleadoService {
         }
 
         Empleado guardado = empleadoRepository.save(empleado);
+        // Enviar automáticamente el nuevo empleado al biométrico ZKTeco SenseFace 3A
+        biometricoService.encolarSincronizacionEmpleado(guardado);
         return mapToResponse(guardado);
     }
 
@@ -121,6 +124,7 @@ public class EmpleadoService {
             throw new BadRequestException("El DNI ya está registrado por otro empleado: " + request.getDni());
         }
 
+        String dniAnterior = empleado.getDni();
         empleado.setNombres(request.getNombres());
         empleado.setApellidos(request.getApellidos());
         empleado.setDni(request.getDni());
@@ -158,6 +162,11 @@ public class EmpleadoService {
         }
 
         Empleado actualizado = empleadoRepository.save(empleado);
+        if (dniAnterior != null && !dniAnterior.equals(actualizado.getDni())) {
+            biometricoService.encolarEliminacionPorDni(dniAnterior);
+        }
+        // Actualizar o crear automáticamente al empleado en el ZKTeco SenseFace 3A
+        biometricoService.encolarSincronizacionEmpleado(actualizado);
         return mapToResponse(actualizado);
     }
 
@@ -167,7 +176,8 @@ public class EmpleadoService {
         
         // Eliminación lógica (soft delete) cambiando el estado a false
         empleado.setEstado(false);
-        empleadoRepository.save(empleado);
+        Empleado inactivado = empleadoRepository.save(empleado);
+        biometricoService.encolarSincronizacionEmpleado(inactivado);
     }
 
     public pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad evaluarDisponibilidadEfectiva(Empleado empleado) {
@@ -307,6 +317,11 @@ public class EmpleadoService {
         if (empleado.getTurno() != null) {
             response.setTurnoId(empleado.getTurno().getId());
             response.setTurnoNombre(empleado.getTurno().getNombre());
+            response.setTurnoHoraEntrada(empleado.getTurno().getHoraEntrada());
+            response.setTurnoHoraSalida(empleado.getTurno().getHoraSalida());
+            response.setTurnoHoraInicioRefrigerio(empleado.getTurno().getHoraInicioRefrigerio());
+            response.setTurnoHoraFinRefrigerio(empleado.getTurno().getHoraFinRefrigerio());
+            response.setTurnoToleranciaMinutos(empleado.getTurno().getToleranciaMinutos());
         }
         
         if (empleado.getEspecialidades() != null && !empleado.getEspecialidades().isEmpty()) {

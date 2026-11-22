@@ -11,6 +11,8 @@ public class AsistenciaResponse {
     private Long id;
     private LocalDate fecha;
     private LocalTime horaEntrada;
+    private LocalTime horaInicioDescanso;
+    private LocalTime horaFinDescanso;
     private LocalTime horaSalida;
     private Integer tardanzaMinutos;
     private TipoAsistencia tipo;
@@ -18,4 +20,13 @@ public class AsistenciaResponse {
     private String horasTrabajadas;
     private Long empleadoId;
     private String empleadoNombreCompleto;
+    private String empleadoDni;
+    private String especialidades;
+    private String turnoNombre;
+    private LocalTime turnoHoraEntrada;
+    private LocalTime turnoHoraSalida;
+    private LocalTime turnoHoraInicioRefrigerio;
+    private LocalTime turnoHoraFinRefrigerio;
+    private Integer turnoToleranciaMinutos;
+    private String origenMarcacion;
 }

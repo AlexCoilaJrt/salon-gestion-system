@@ -74,13 +74,14 @@ public class ZktecoAdmsController {
 
     /**
      * Latido (Heartbeat) periodico del SenseFace 3A para consultar comandos pendientes.
+     * Si se crearon o editaron empleados en el sistema, aquí se le envían automáticamente al ZKTeco.
      */
     @GetMapping(value = "/getrequest", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> getRequest(
             @RequestParam(value = "SN", required = false, defaultValue = "ZKTECO") String sn,
             HttpServletRequest request) {
-        biometricoService.registrarLatidoPush(sn, request.getRemoteAddr());
-        return ResponseEntity.ok("OK");
+        String respuestaCmd = biometricoService.obtenerSiguienteLoteComandosAdms(sn, request.getRemoteAddr());
+        return ResponseEntity.ok(respuestaCmd);
     }
 
     /**
@@ -92,6 +93,7 @@ public class ZktecoAdmsController {
             @RequestBody(required = false) String body,
             HttpServletRequest request) {
         biometricoService.registrarLatidoPush(sn, request.getRemoteAddr());
+        log.info(">>> [ZKTECO ADMS] Confirmacion de comando ejecutado en SenseFace 3A (SN={}): {}", sn, body != null ? body.trim() : "OK");
         return ResponseEntity.ok("OK");
     }
 }

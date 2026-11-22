@@ -114,4 +114,16 @@ public class SecurityController {
                                 "ip", request.getIp(),
                                 "admin", adminUsername));
         }
+
+        @PostMapping("/intruso/desbloquear-todas")
+        @PreAuthorize("hasAnyRole('ADMIN', 'ADMINISTRADOR')")
+        public ResponseEntity<java.util.Map<String, Object>> desbloquearTodasLasIPs(
+                        @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails userDetails) {
+                String adminUsername = userDetails != null ? userDetails.getUsername() : "admin";
+                int eliminados = securityMonitorService.desbloquearTodasLasIPs(adminUsername);
+                return ResponseEntity.ok(java.util.Map.of(
+                                "message", "Todas las IPs han sido desbloqueadas exitosamente",
+                                "intentosEliminados", eliminados,
+                                "admin", adminUsername));
+        }
 }

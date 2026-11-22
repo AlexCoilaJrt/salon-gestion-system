@@ -23,6 +23,7 @@ export interface CartillaItem {
   nombre: string;
   precio: number;
   precioOriginal?: number;
+  duracionMinutos?: number;
   seleccionado: boolean;
   cantidad: number;
   personalizado?: boolean;
@@ -136,6 +137,7 @@ export class GenerarOrdenComponent implements OnInit {
 
   subtotal = computed(() => this.seleccionados().reduce((acc, item) => acc + (item.precio * item.cantidad), 0));
   totalServiciosCantidad = computed(() => this.seleccionados().reduce((acc, item) => acc + (item.cantidad || 1), 0));
+  duracionTotalMinutos = computed(() => this.seleccionados().reduce((acc, item) => acc + ((item.duracionMinutos || 30) * (item.cantidad || 1)), 0));
   especialistaDisplay = computed(() => {
     const emp = this.selectedEmpleado();
     return emp ? `${emp.nombres} ${emp.apellidos || ''}`.trim() : '';
@@ -254,6 +256,7 @@ export class GenerarOrdenComponent implements OnInit {
       nombre: s.nombre,
       precio: s.precioBase,
       precioOriginal: s.precioBase,
+      duracionMinutos: (s.duracionMinutos && s.duracionMinutos > 0) ? s.duracionMinutos : 30,
       seleccionado: false,
       cantidad: 1,
       personalizado: false,

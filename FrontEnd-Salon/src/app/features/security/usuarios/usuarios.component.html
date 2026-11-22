@@ -1,10 +1,34 @@
 <div class="card p-6 bg-white dark:bg-[#1e1e1e] rounded-xl shadow-sm border border-gray-100 dark:border-gray-800">
-  <div class="flex justify-between items-center mb-6">
+  <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
     <div>
       <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100">Gestión de Usuarios</h2>
-      <p class="text-sm text-gray-500 dark:text-gray-400">Administra los accesos y cuentas del personal del salón.</p>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Administra los accesos, cuentas del personal y desbloqueo de IPs.</p>
     </div>
-    <button pButton icon="pi pi-user-plus" label="Nuevo Usuario" class="p-button-primary bg-[#bca028] hover:bg-[#d9bd72] border-none" (click)="openNew()"></button>
+    <div class="flex items-center gap-2">
+      <button pButton icon="pi pi-shield" [label]="'Accesos Bloqueados (' + ipsBloqueadas.length + ')'" 
+              [ngClass]="ipsBloqueadas.length > 0 ? 'bg-red-600 hover:bg-red-700 text-white' : 'p-button-outlined p-button-secondary'"
+              class="border-none" (click)="loadIPsBloqueadas(); displayIpsDialog = true"></button>
+      <button pButton icon="pi pi-user-plus" label="Nuevo Usuario" class="p-button-primary bg-[#bca028] hover:bg-[#d9bd72] border-none" (click)="openNew()"></button>
+    </div>
+  </div>
+
+  <!-- Alerta rápida si hay IPs o Usuarios con intentos fallidos / bloqueados -->
+  <div *ngIf="ipsBloqueadas.length > 0" class="mb-5 p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <i class="pi pi-exclamation-triangle text-red-600 dark:text-red-400 text-xl"></i>
+      <div>
+        <div class="font-bold text-sm text-red-800 dark:text-red-300">
+          Se detectaron {{ ipsBloqueadas.length }} registro(s) de bloqueo o intentos fallidos de ingreso
+        </div>
+        <div class="text-xs text-red-600 dark:text-red-400">
+          Puedes ver qué usuarios e IPs intentaron ingresar y desbloquearlos de inmediato con un clic.
+        </div>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button pButton icon="pi pi-unlock" label="Desbloquear Todos Ahora" class="p-button-sm bg-red-600 hover:bg-red-700 border-none text-white" (click)="desbloquearTodasIPs()"></button>
+      <button pButton icon="pi pi-eye" label="Ver Usuarios / IPs Bloqueados" class="p-button-sm p-button-outlined p-button-danger" (click)="displayIpsDialog = true"></button>
+    </div>
   </div>
 
   <!-- Buscador -->
@@ -48,16 +72,29 @@
           </span>
         </td>
         <td class="text-center">
-          <p-tag [severity]="usuario.estado ? 'success' : 'danger'" [value]="usuario.estado ? 'Activo' : 'Inactivo'"></p-tag>
+          <div class="flex flex-col items-center gap-1">
+            <p-tag [severity]="usuario.estado ? 'success' : 'danger'" [value]="usuario.estado ? 'Activo' : 'Inactivo'"></p-tag>
+            <ng-container *ngIf="getBloqueoPorUsuario(usuario.username) as bloq">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 cursor-pointer"
+                    (click)="desbloquearIP(bloq.username || bloq.ipAddress)" title="Clic para desbloquear este usuario">
+                <i class="pi pi-lock text-[9px]"></i> {{ bloq.motivoBloqueo === 'BLOQUEADO' ? 'Acceso Bloqueado' : bloq.totalIntentos + ' int. fallidos' }}
+              </span>
+            </ng-container>
+          </div>
         </td>
         <td class="text-center text-xs text-gray-500 font-medium">
           {{usuario.ultimoAcceso}}
         </td>
         <td class="text-center">
+          <button *ngIf="getBloqueoPorUsuario(usuario.username) as bloq" pButton icon="pi pi-unlock"
+                  class="p-button-rounded p-button-text p-button-sm text-red-600 hover:text-emerald-600"
+                  title="Desbloquear acceso de este usuario"
+                  (click)="desbloquearIP(bloq.username || bloq.ipAddress)">
+          </button>
           <button pButton icon="pi pi-pencil" class="p-button-rounded p-button-text p-button-sm text-gray-600 dark:text-gray-400 hover:text-[#bca028]" title="Editar" (click)="openEdit(usuario)"></button>
           <button pButton [icon]="usuario.estado ? 'pi pi-ban' : 'pi pi-check-circle'" 
                   class="p-button-rounded p-button-text p-button-sm text-gray-600 dark:text-gray-400 hover:text-red-500" 
-                  [title]="usuario.estado ? 'Bloquear' : 'Desbloquear'"
+                  [title]="usuario.estado ? 'Inactivar Cuenta' : 'Activar Cuenta'"
                   (click)="toggleStatus(usuario)">
           </button>
         </td>
@@ -111,6 +148,44 @@
       <p-button label="Guardar Usuario" icon="pi pi-check" type="submit" [disabled]="usuarioForm.invalid" styleClass="bg-[#bca028] hover:bg-[#d9bd72] border-none text-white"></p-button>
     </div>
   </form>
+</p-dialog>
+
+<!-- Modal de Gestión de Usuarios e IPs Bloqueadas -->
+<p-dialog [(visible)]="displayIpsDialog" header="Usuarios e IPs con Intentos Fallidos / Bloqueados" [modal]="true" [style]="{width: '700px', 'max-height': '90vh'}" [draggable]="false" [resizable]="false">
+  <div class="flex flex-col gap-4 py-2">
+    <div class="flex justify-between items-center bg-gray-50 dark:bg-[#252525] p-3 rounded-lg border border-gray-200 dark:border-gray-700">
+      <span class="text-xs text-gray-600 dark:text-gray-300">
+        Aquí aparecen los usuarios y direcciones IP que han fallado al intentar iniciar sesión o que se encuentran bloqueados tras 5 intentos.
+      </span>
+      <button pButton icon="pi pi-unlock" label="Desbloquear Todos" class="p-button-sm bg-emerald-600 hover:bg-emerald-700 border-none text-white shrink-0 ml-2" (click)="desbloquearTodasIPs()"></button>
+    </div>
+
+    <div *ngIf="ipsBloqueadas.length === 0" class="text-center py-8 text-gray-500 dark:text-gray-400">
+      <i class="pi pi-check-circle text-3xl text-emerald-500 mb-2 block"></i>
+      No hay ningún usuario ni dirección IP con bloqueos o intentos fallidos pendientes.
+    </div>
+
+    <div *ngIf="ipsBloqueadas.length > 0" class="flex flex-col gap-2.5">
+      <div *ngFor="let item of ipsBloqueadas" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/40 dark:bg-red-950/20">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-bold text-sm text-gray-900 dark:text-gray-100">
+              <i class="pi pi-user text-[#bca028] mr-1"></i> Usuario(s): {{ item.username || 'Desconocido' }}
+            </span>
+            <p-tag [severity]="item.motivoBloqueo === 'BLOQUEADO' ? 'danger' : 'warning'"
+                   [value]="item.motivoBloqueo === 'BLOQUEADO' ? 'BLOQUEADO (' + item.totalIntentos + ' intentos)' : item.totalIntentos + ' intento(s) fallido(s)'">
+            </p-tag>
+          </div>
+          <div class="text-xs text-gray-600 dark:text-gray-400 flex flex-wrap gap-x-4 gap-y-1">
+            <span><b>IP Terminal:</b> {{ item.ipAddress }}</span>
+            <span *ngIf="item.ultimoIntento"><b>Último intento:</b> {{ item.ultimoIntento | date:'short' }}</span>
+            <span *ngIf="item.tiempoDesbloqueo" class="text-red-600 dark:text-red-400"><b>Expira:</b> {{ item.tiempoDesbloqueo | date:'shortTime' }}</span>
+          </div>
+        </div>
+        <button pButton icon="pi pi-unlock" label="Desbloquear" class="p-button-sm p-button-success border-none shrink-0" (click)="desbloquearIP(item.username || item.ipAddress)"></button>
+      </div>
+    </div>
+  </div>
 </p-dialog>
 
 <p-toast></p-toast>

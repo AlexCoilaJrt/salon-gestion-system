@@ -11,6 +11,9 @@ import java.util.List;
 public class TicketResponse {
     private Long id;
     private LocalDateTime fechaEmision;
+    private LocalDateTime fechaInicioAtencion;
+    private LocalDateTime fechaFinAtencion;
+    private Integer duracionTotalMinutos;
     private pe.com.salon.salongestionapi.operaciones.entity.EstadoTicket estado;
     private MetodoPago metodoPago;
     private BigDecimal total;

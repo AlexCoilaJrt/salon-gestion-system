@@ -13,6 +13,8 @@ public class TicketDetalleResponse {
     private Long servicioId;
     private String servicioNombre;
     private String categoriaNombre;
+    private Integer duracionMinutos;
+    private Integer duracionSubtotalMinutos;
 
     private Long productoId;
     private String productoNombre;

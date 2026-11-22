@@ -44,6 +44,11 @@ export interface Empleado {
   especialidadIds?: number[]; // Para el Request
   turnoId?: number;
   turnoNombre?: string;
+  turnoHoraEntrada?: string;
+  turnoHoraSalida?: string;
+  turnoHoraInicioRefrigerio?: string;
+  turnoHoraFinRefrigerio?: string;
+  turnoToleranciaMinutos?: number;
   estadoHorario?: string; // 'EN_TURNO' | 'EN_REFRIGERIO' | 'FUERA_DE_TURNO' | 'SIN_TURNO' | 'INACTIVO'
   habilitadoParaAtencion?: boolean;
   motivoNoDisponible?: string;
@@ -85,6 +90,10 @@ export class RrhhService {
 
   deleteEmpleado(id: number): Observable<void> {
     return this.http.delete<void>(`${API_URL}/empleados/${id}`);
+  }
+
+  sincronizarEmpleadosConBiometrico(): Observable<{ exito: boolean; empleadosEncolados: number; mensaje: string }> {
+    return this.http.post<{ exito: boolean; empleadosEncolados: number; mensaje: string }>(`${API_URL}/biometrico/sincronizar-empleados`, {});
   }
 
   // === ESPECIALIDADES ===

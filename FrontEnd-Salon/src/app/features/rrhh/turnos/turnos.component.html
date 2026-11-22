@@ -4,7 +4,7 @@
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-6">
         <div>
             <h2 class="text-lg sm:text-xl font-bold text-gray-800 dark:text-gray-100">Gestión de Turnos (Horarios)</h2>
-            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Administra los horarios de trabajo para medir las tardanzas.</p>
+            <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Administra los horarios de entrada, refrigerio, salida y tolerancia de tu personal.</p>
         </div>
         <button pButton icon="pi pi-plus" label="Nuevo Turno" class="w-full sm:w-auto p-button-primary bg-[#bca028] hover:bg-[#d9bd72] border-none whitespace-nowrap shrink-0" (click)="showDialogToAdd()"></button>
     </div>
@@ -25,8 +25,8 @@
             <ng-template pTemplate="body" let-turno>
                 <tr>
                     <td class="font-bold text-gray-800 dark:text-gray-200">{{turno.nombre}}</td>
-                    <td class="text-green-600 dark:text-green-400 font-medium">{{ '1970-01-01T' + turno.horaEntrada | date:'shortTime' }}</td>
-                    <td class="text-red-600 dark:text-red-400 font-medium">{{ '1970-01-01T' + turno.horaSalida | date:'shortTime' }}</td>
+                    <td class="text-green-600 dark:text-green-400 font-bold">{{ '1970-01-01T' + turno.horaEntrada | date:'shortTime' }}</td>
+                    <td class="text-red-600 dark:text-red-400 font-bold">{{ '1970-01-01T' + turno.horaSalida | date:'shortTime' }}</td>
                     <td class="text-amber-600 dark:text-amber-400 font-medium text-xs">
                         <span *ngIf="turno.horaInicioRefrigerio && turno.horaFinRefrigerio">
                             {{ '1970-01-01T' + turno.horaInicioRefrigerio | date:'shortTime' }} - {{ '1970-01-01T' + turno.horaFinRefrigerio | date:'shortTime' }}
@@ -48,47 +48,260 @@
         </p-table>
     </div>
 
-    <p-dialog [(visible)]="displayDialog" [header]="isEditMode ? 'Editar Turno' : 'Nuevo Turno'" [modal]="true" styleClass="w-full max-w-md" [breakpoints]="{'640px': '92vw'}" [draggable]="false" [resizable]="false">
-        <form [formGroup]="turnoForm" class="flex flex-col gap-4 mt-4">
+    <!-- MODAL DE CONFIGURACIÓN RÁPIDA E INTUITIVA DE TURNO -->
+    <p-dialog [(visible)]="displayDialog" [header]="isEditMode ? 'Editar Turno' : 'Configurar Nuevo Turno'" [modal]="true" styleClass="w-full max-w-xl" [breakpoints]="{'640px': '95vw'}" [draggable]="false" [resizable]="false">
+        <form [formGroup]="turnoForm" class="flex flex-col gap-4 mt-2">
             
-            <div class="flex flex-col gap-2">
-                <label class="font-semibold text-gray-700 dark:text-gray-300">Nombre del Turno</label>
-                <input pInputText formControlName="nombre" placeholder="Ej. Turno Mañana" class="p-2 bg-gray-50 dark:bg-[#2d2d2d] dark:text-white border border-gray-300 dark:border-gray-600 rounded-lg" />
+            <!-- 1. Plantillas Rápidas de 1 Clic -->
+            <div class="p-3 rounded-xl bg-gray-50 dark:bg-[#252525] border border-gray-200 dark:border-gray-700">
+                <div class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <i class="pi pi-bolt text-[#bca028]"></i> Plantillas Rápidas (1 Clic)
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button type="button" (click)="aplicarPlantilla('MANANA')"
+                            class="px-2.5 py-2 rounded-lg text-xs font-bold bg-white dark:bg-[#1e1e1e] hover:border-[#bca028] border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 transition-all text-left">
+                        <div class="text-[#bca028]">☀️ Mañana</div>
+                        <div class="text-[10px] text-gray-400 font-normal">8:00 AM - 2:00 PM</div>
+                    </button>
+                    <button type="button" (click)="aplicarPlantilla('TARDE')"
+                            class="px-2.5 py-2 rounded-lg text-xs font-bold bg-white dark:bg-[#1e1e1e] hover:border-[#bca028] border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 transition-all text-left">
+                        <div class="text-amber-500">🌤️ Tarde</div>
+                        <div class="text-[10px] text-gray-400 font-normal">2:00 PM - 8:00 PM</div>
+                    </button>
+                    <button type="button" (click)="aplicarPlantilla('COMPLETO')"
+                            class="px-2.5 py-2 rounded-lg text-xs font-bold bg-white dark:bg-[#1e1e1e] hover:border-[#bca028] border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 transition-all text-left">
+                        <div class="text-emerald-500">🏢 Completo</div>
+                        <div class="text-[10px] text-gray-400 font-normal">8:00 AM - 6:00 PM</div>
+                    </button>
+                    <button type="button" (click)="aplicarPlantilla('FULL_TIME')"
+                            class="px-2.5 py-2 rounded-lg text-xs font-bold bg-white dark:bg-[#1e1e1e] hover:border-[#bca028] border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 transition-all text-left">
+                        <div class="text-sky-500">⭐ Full Time</div>
+                        <div class="text-[10px] text-gray-400 font-normal">9:00 AM - 7:00 PM</div>
+                    </button>
+                </div>
             </div>
 
-            <div class="flex flex-col sm:flex-row gap-4">
-                <div class="flex flex-col gap-2 w-full sm:w-1/2">
-                    <label class="font-semibold text-gray-700 dark:text-gray-300">Hora Entrada</label>
-                    <p-calendar formControlName="horaEntrada" [timeOnly]="true" hourFormat="12" inputId="timeonly1" styleClass="w-full" class="w-full"></p-calendar>
-                </div>
+            <!-- 2. Nombre del Turno -->
+            <div class="flex flex-col gap-1.5">
+                <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Nombre del Turno <span class="text-red-500">*</span></label>
+                <input pInputText formControlName="nombre" placeholder="Ej. Turno Mañana, Full Time, Turno Tarde..."
+                       class="p-2.5 bg-gray-50 dark:bg-[#252525] dark:text-white border border-gray-300 dark:border-gray-700 rounded-lg text-sm font-semibold" />
+            </div>
+
+            <!-- 3. Bloques de Hora Entrada y Hora Salida -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 
-                <div class="flex flex-col gap-2 w-full sm:w-1/2">
-                    <label class="font-semibold text-gray-700 dark:text-gray-300">Hora Salida</label>
-                    <p-calendar formControlName="horaSalida" [timeOnly]="true" hourFormat="12" inputId="timeonly2" styleClass="w-full" class="w-full"></p-calendar>
+                <!-- HORA ENTRADA -->
+                <div class="p-3.5 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/15 border border-emerald-200/60 dark:border-emerald-800/40 flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                            <i class="pi pi-sign-in"></i> Hora de Entrada
+                        </label>
+                        <span class="text-xs font-black text-emerald-600 dark:text-emerald-400">
+                            {{ entradaUI.hora }}:{{ entradaUI.minuto }} {{ entradaUI.ampm }}
+                        </span>
+                    </div>
+
+                    <!-- Selector directo Hora : Minuto + Botón AM / PM -->
+                    <div class="flex items-center gap-1.5">
+                        <select [(ngModel)]="entradaUI.hora" [ngModelOptions]="{standalone: true}" (ngModelChange)="sincronizarDesdeUI('entrada')"
+                                class="flex-1 p-2 rounded-lg bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-white border border-gray-300 dark:border-gray-700 font-bold text-sm text-center cursor-pointer">
+                            <option *ngFor="let h of horas12" [value]="h">{{ h }}</option>
+                        </select>
+                        <span class="font-black text-gray-500">:</span>
+                        <select [(ngModel)]="entradaUI.minuto" [ngModelOptions]="{standalone: true}" (ngModelChange)="sincronizarDesdeUI('entrada')"
+                                class="flex-1 p-2 rounded-lg bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-white border border-gray-300 dark:border-gray-700 font-bold text-sm text-center cursor-pointer">
+                            <option *ngFor="let m of minutosRapidos" [value]="m">{{ m }}</option>
+                            <option *ngIf="!minutosRapidos.includes(entradaUI.minuto)" [value]="entradaUI.minuto">{{ entradaUI.minuto }}</option>
+                        </select>
+                        <div class="flex rounded-lg overflow-hidden border border-gray-300 dark:border-gray-700 shrink-0">
+                            <button type="button" (click)="entradaUI.ampm = 'AM'; sincronizarDesdeUI('entrada')"
+                                    [ngClass]="entradaUI.ampm === 'AM' ? 'bg-emerald-600 text-white font-black' : 'bg-white dark:bg-[#1e1e1e] text-gray-500'"
+                                    class="px-2.5 py-2 text-xs transition-colors">AM</button>
+                            <button type="button" (click)="entradaUI.ampm = 'PM'; sincronizarDesdeUI('entrada')"
+                                    [ngClass]="entradaUI.ampm === 'PM' ? 'bg-emerald-600 text-white font-black' : 'bg-white dark:bg-[#1e1e1e] text-gray-500'"
+                                    class="px-2.5 py-2 text-xs transition-colors">PM</button>
+                        </div>
+                    </div>
+
+                    <!-- Chips rápidos Entrada -->
+                    <div class="flex flex-wrap gap-1">
+                        <button type="button" *ngFor="let opt of [{lbl:'8:00 AM',v:'08:00'},{lbl:'8:30 AM',v:'08:30'},{lbl:'9:00 AM',v:'09:00'},{lbl:'10:00 AM',v:'10:00'},{lbl:'2:00 PM',v:'14:00'}]"
+                                (click)="setHoraRapida('entrada', opt.v)"
+                                [ngClass]="turnoForm.value.horaEntrada === opt.v ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white/80 dark:bg-[#252525] text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'"
+                                class="px-2 py-0.5 rounded-md text-[10px] font-bold border hover:border-emerald-500 transition-all">
+                            {{ opt.lbl }}
+                        </button>
+                    </div>
+                </div>
+
+                <!-- HORA SALIDA -->
+                <div class="p-3.5 rounded-xl bg-rose-50/40 dark:bg-rose-950/15 border border-rose-200/60 dark:border-rose-800/40 flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+                            <i class="pi pi-sign-out"></i> Hora de Salida
+                        </label>
+                        <span class="text-xs font-black text-rose-600 dark:text-rose-400">
+                            {{ salidaUI.hora }}:{{ salidaUI.minuto }} {{ salidaUI.ampm }}
+                        </span>
+                    </div>
+
+                    <!-- Selector directo Hora : Minuto + Botón AM / PM -->
+                    <div class="flex items-center gap-1.5">
+                        <select [(ngModel)]="salidaUI.hora" [ngModelOptions]="{standalone: true}" (ngModelChange)="sincronizarDesdeUI('salida')"
+                                class="flex-1 p-2 rounded-lg bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-white border border-gray-300 dark:border-gray-700 font-bold text-sm text-center cursor-pointer">
+                            <option *ngFor="let h of horas12" [value]="h">{{ h }}</option>
+                        </select>
+                        <span class="font-black text-gray-500">:</span>
+                        <select [(ngModel)]="salidaUI.minuto" [ngModelOptions]="{standalone: true}" (ngModelChange)="sincronizarDesdeUI('salida')"
+                                class="flex-1 p-2 rounded-lg bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-white border border-gray-300 dark:border-gray-700 font-bold text-sm text-center cursor-pointer">
+                            <option *ngFor="let m of minutosRapidos" [value]="m">{{ m }}</option>
+                            <option *ngIf="!minutosRapidos.includes(salidaUI.minuto)" [value]="salidaUI.minuto">{{ salidaUI.minuto }}</option>
+                        </select>
+                        <div class="flex rounded-lg overflow-hidden border border-gray-300 dark:border-gray-700 shrink-0">
+                            <button type="button" (click)="salidaUI.ampm = 'AM'; sincronizarDesdeUI('salida')"
+                                    [ngClass]="salidaUI.ampm === 'AM' ? 'bg-rose-600 text-white font-black' : 'bg-white dark:bg-[#1e1e1e] text-gray-500'"
+                                    class="px-2.5 py-2 text-xs transition-colors">AM</button>
+                            <button type="button" (click)="salidaUI.ampm = 'PM'; sincronizarDesdeUI('salida')"
+                                    [ngClass]="salidaUI.ampm === 'PM' ? 'bg-rose-600 text-white font-black' : 'bg-white dark:bg-[#1e1e1e] text-gray-500'"
+                                    class="px-2.5 py-2 text-xs transition-colors">PM</button>
+                        </div>
+                    </div>
+
+                    <!-- Chips rápidos Salida -->
+                    <div class="flex flex-wrap gap-1">
+                        <button type="button" *ngFor="let opt of [{lbl:'2:00 PM',v:'14:00'},{lbl:'5:00 PM',v:'17:00'},{lbl:'6:00 PM',v:'18:00'},{lbl:'7:00 PM',v:'19:00'},{lbl:'8:00 PM',v:'20:00'},{lbl:'9:00 PM',v:'21:00'}]"
+                                (click)="setHoraRapida('salida', opt.v)"
+                                [ngClass]="turnoForm.value.horaSalida === opt.v ? 'bg-rose-600 text-white border-rose-600' : 'bg-white/80 dark:bg-[#252525] text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'"
+                                class="px-2 py-0.5 rounded-md text-[10px] font-bold border hover:border-rose-500 transition-all">
+                            {{ opt.lbl }}
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <div class="flex flex-col sm:flex-row gap-4 p-3 rounded-lg bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-800/40">
-                <div class="flex flex-col gap-2 w-full sm:w-1/2">
-                    <label class="font-semibold text-xs text-amber-800 dark:text-amber-300">Inicio Refrigerio (Opcional)</label>
-                    <p-calendar formControlName="horaInicioRefrigerio" [timeOnly]="true" hourFormat="12" [showClear]="true" inputId="timeonlyRef1" placeholder="Ej. 01:00 PM" styleClass="w-full" class="w-full"></p-calendar>
+            <!-- Aviso si pusieron hora de salida menor a la de entrada (Turno Nocturno) -->
+            <div *ngIf="esTurnoNocturno" class="px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-xs flex items-center gap-2">
+                <i class="pi pi-info-circle"></i>
+                <span><b>Ojo:</b> La hora de salida es anterior a la de entrada (se tomará como turno nocturno que termina al día siguiente). Verifica AM/PM.</span>
+            </div>
+
+            <!-- 4. Horario de Refrigerio (Almuerzo / Descanso) -->
+            <div class="p-3.5 rounded-xl bg-amber-50/40 dark:bg-amber-950/15 border border-amber-200/60 dark:border-amber-800/40 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="chkRef" [checked]="tieneRefrigerio" (change)="toggleRefrigerio($any($event.target).checked)"
+                               class="w-4 h-4 accent-[#bca028] rounded cursor-pointer" />
+                        <label for="chkRef" class="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-300 cursor-pointer">
+                            Incluir Horario de Refrigerio / Almuerzo
+                        </label>
+                    </div>
+
+                    <!-- Botones de 1 clic para refrigerio común -->
+                    <div class="flex flex-wrap gap-1">
+                        <button type="button" (click)="setRefrigerioRapido('12:00', '13:00')"
+                                [ngClass]="tieneRefrigerio && turnoForm.value.horaInicioRefrigerio === '12:00' && turnoForm.value.horaFinRefrigerio === '13:00' ? 'bg-[#bca028] text-white' : 'bg-white dark:bg-[#1e1e1e] text-gray-600 dark:text-gray-300'"
+                                class="px-2 py-1 rounded text-[10px] font-bold border border-amber-300/60 dark:border-amber-700/50">
+                            12:00 - 1:00 PM
+                        </button>
+                        <button type="button" (click)="setRefrigerioRapido('13:00', '14:00')"
+                                [ngClass]="tieneRefrigerio && turnoForm.value.horaInicioRefrigerio === '13:00' && turnoForm.value.horaFinRefrigerio === '14:00' ? 'bg-[#bca028] text-white' : 'bg-white dark:bg-[#1e1e1e] text-gray-600 dark:text-gray-300'"
+                                class="px-2 py-1 rounded text-[10px] font-bold border border-amber-300/60 dark:border-amber-700/50">
+                            1:00 - 2:00 PM
+                        </button>
+                        <button type="button" (click)="setRefrigerioRapido('14:00', '15:00')"
+                                [ngClass]="tieneRefrigerio && turnoForm.value.horaInicioRefrigerio === '14:00' && turnoForm.value.horaFinRefrigerio === '15:00' ? 'bg-[#bca028] text-white' : 'bg-white dark:bg-[#1e1e1e] text-gray-600 dark:text-gray-300'"
+                                class="px-2 py-1 rounded text-[10px] font-bold border border-amber-300/60 dark:border-amber-700/50">
+                            2:00 - 3:00 PM
+                        </button>
+                        <button type="button" (click)="setRefrigerioRapido(null, null)"
+                                [ngClass]="!tieneRefrigerio ? 'bg-gray-700 text-white' : 'bg-white dark:bg-[#1e1e1e] text-gray-500'"
+                                class="px-2 py-1 rounded text-[10px] font-bold border border-gray-300 dark:border-gray-700">
+                            Sin Refrigerio
+                        </button>
+                    </div>
                 </div>
-                
-                <div class="flex flex-col gap-2 w-full sm:w-1/2">
-                    <label class="font-semibold text-xs text-amber-800 dark:text-amber-300">Fin Refrigerio (Opcional)</label>
-                    <p-calendar formControlName="horaFinRefrigerio" [timeOnly]="true" hourFormat="12" [showClear]="true" inputId="timeonlyRef2" placeholder="Ej. 02:00 PM" styleClass="w-full" class="w-full"></p-calendar>
+
+                <div *ngIf="tieneRefrigerio" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <!-- Inicio Refrigerio -->
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[11px] font-bold text-gray-600 dark:text-gray-300">Inicio Refrigerio ({{ refIniUI.hora }}:{{ refIniUI.minuto }} {{ refIniUI.ampm }})</label>
+                        <div class="flex items-center gap-1">
+                            <select [(ngModel)]="refIniUI.hora" [ngModelOptions]="{standalone: true}" (ngModelChange)="sincronizarDesdeUI('refIni')"
+                                    class="flex-1 p-1.5 rounded-lg bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-white border border-gray-300 dark:border-gray-700 font-bold text-xs text-center">
+                                <option *ngFor="let h of horas12" [value]="h">{{ h }}</option>
+                            </select>
+                            <span class="font-bold">:</span>
+                            <select [(ngModel)]="refIniUI.minuto" [ngModelOptions]="{standalone: true}" (ngModelChange)="sincronizarDesdeUI('refIni')"
+                                    class="flex-1 p-1.5 rounded-lg bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-white border border-gray-300 dark:border-gray-700 font-bold text-xs text-center">
+                                <option *ngFor="let m of minutosRapidos" [value]="m">{{ m }}</option>
+                            </select>
+                            <div class="flex rounded-lg overflow-hidden border border-gray-300 dark:border-gray-700">
+                                <button type="button" (click)="refIniUI.ampm = 'AM'; sincronizarDesdeUI('refIni')"
+                                        [ngClass]="refIniUI.ampm === 'AM' ? 'bg-[#bca028] text-white font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-500'"
+                                        class="px-2 py-1.5 text-[11px]">AM</button>
+                                <button type="button" (click)="refIniUI.ampm = 'PM'; sincronizarDesdeUI('refIni')"
+                                        [ngClass]="refIniUI.ampm === 'PM' ? 'bg-[#bca028] text-white font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-500'"
+                                        class="px-2 py-1.5 text-[11px]">PM</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fin Refrigerio -->
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[11px] font-bold text-gray-600 dark:text-gray-300">Fin Refrigerio ({{ refFinUI.hora }}:{{ refFinUI.minuto }} {{ refFinUI.ampm }})</label>
+                        <div class="flex items-center gap-1">
+                            <select [(ngModel)]="refFinUI.hora" [ngModelOptions]="{standalone: true}" (ngModelChange)="sincronizarDesdeUI('refFin')"
+                                    class="flex-1 p-1.5 rounded-lg bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-white border border-gray-300 dark:border-gray-700 font-bold text-xs text-center">
+                                <option *ngFor="let h of horas12" [value]="h">{{ h }}</option>
+                            </select>
+                            <span class="font-bold">:</span>
+                            <select [(ngModel)]="refFinUI.minuto" [ngModelOptions]="{standalone: true}" (ngModelChange)="sincronizarDesdeUI('refFin')"
+                                    class="flex-1 p-1.5 rounded-lg bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-white border border-gray-300 dark:border-gray-700 font-bold text-xs text-center">
+                                <option *ngFor="let m of minutosRapidos" [value]="m">{{ m }}</option>
+                            </select>
+                            <div class="flex rounded-lg overflow-hidden border border-gray-300 dark:border-gray-700">
+                                <button type="button" (click)="refFinUI.ampm = 'AM'; sincronizarDesdeUI('refFin')"
+                                        [ngClass]="refFinUI.ampm === 'AM' ? 'bg-[#bca028] text-white font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-500'"
+                                        class="px-2 py-1.5 text-[11px]">AM</button>
+                                <button type="button" (click)="refFinUI.ampm = 'PM'; sincronizarDesdeUI('refFin')"
+                                        [ngClass]="refFinUI.ampm === 'PM' ? 'bg-[#bca028] text-white font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-500'"
+                                        class="px-2 py-1.5 text-[11px]">PM</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
+            <!-- 5. Minutos de Tolerancia con botones rápidos -->
             <div class="flex flex-col gap-2">
-                <label class="font-semibold text-gray-700 dark:text-gray-300">Minutos de Tolerancia</label>
-                <input type="number" pInputText formControlName="toleranciaMinutos" min="0" placeholder="Ej. 15" class="p-2 bg-gray-50 dark:bg-[#2d2d2d] dark:text-white border border-gray-300 dark:border-gray-600 rounded-lg" />
-                <small class="text-gray-500 dark:text-gray-400">Minutos de gracia antes de marcar tardanza en el Kiosko.</small>
+                <div class="flex items-center justify-between">
+                    <label class="text-sm font-bold text-gray-700 dark:text-gray-200">Minutos de Tolerancia (Entrada)</label>
+                    <div class="flex gap-1">
+                        <button type="button" *ngFor="let tol of [0, 5, 10, 15, 20, 30]"
+                                (click)="turnoForm.patchValue({ toleranciaMinutos: tol })"
+                                [ngClass]="turnoForm.value.toleranciaMinutos === tol ? 'bg-[#bca028] text-white border-[#bca028]' : 'bg-gray-100 dark:bg-[#252525] text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-700'"
+                                class="px-2.5 py-1 rounded-md text-xs font-bold border transition-all">
+                            {{ tol }} min
+                        </button>
+                    </div>
+                </div>
+                <input type="number" pInputText formControlName="toleranciaMinutos" min="0" placeholder="Ej. 10"
+                       class="p-2 bg-gray-50 dark:bg-[#252525] dark:text-white border border-gray-300 dark:border-gray-700 rounded-lg text-sm" />
             </div>
 
-            <div class="flex justify-end gap-2 mt-4">
-                <button pButton label="Cancelar" icon="pi pi-times" class="p-button-text p-button-secondary" (click)="displayDialog = false"></button>
-                <button pButton label="Guardar" icon="pi pi-check" class="p-button-primary bg-[#bca028] hover:bg-[#d9bd72] border-none" (click)="save()"></button>
+            <!-- Resumen Visual del Turno -->
+            <div class="p-3 rounded-xl bg-[#bca028]/10 border border-[#bca028]/30 flex items-center justify-between text-xs">
+                <span class="font-bold text-gray-700 dark:text-gray-200">
+                    <i class="pi pi-check-circle text-[#bca028] mr-1"></i>
+                    Resumen: {{ entradaUI.hora }}:{{ entradaUI.minuto }} {{ entradaUI.ampm }} → {{ salidaUI.hora }}:{{ salidaUI.minuto }} {{ salidaUI.ampm }}
+                </span>
+                <span class="font-bold text-[#bca028]">{{ resumenDuracionTurno }}</span>
+            </div>
+
+            <div class="flex justify-end gap-2 mt-2">
+                <button type="button" pButton label="Cancelar" icon="pi pi-times" class="p-button-text p-button-secondary" (click)="displayDialog = false"></button>
+                <button type="button" pButton label="Guardar Turno" icon="pi pi-check" class="p-button-primary bg-[#bca028] hover:bg-[#d9bd72] border-none font-bold" (click)="save()"></button>
             </div>
         </form>
     </p-dialog>

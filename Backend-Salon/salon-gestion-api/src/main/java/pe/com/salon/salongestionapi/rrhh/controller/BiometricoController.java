@@ -34,6 +34,17 @@ public class BiometricoController {
 
     @PostMapping("/sincronizar")
     public ResponseEntity<BiometricoSincronizacionDTO> sincronizarMarcaciones() {
+        biometricoService.sincronizarTodosLosEmpleadosAlBiometrico();
         return ResponseEntity.ok(biometricoService.sincronizarMarcaciones());
+    }
+
+    @PostMapping("/sincronizar-empleados")
+    public ResponseEntity<java.util.Map<String, Object>> sincronizarEmpleadosAlDispositivo() {
+        int enviados = biometricoService.sincronizarTodosLosEmpleadosAlBiometrico();
+        return ResponseEntity.ok(java.util.Map.of(
+                "exito", true,
+                "empleadosEncolados", enviados,
+                "mensaje", "Se enviaron " + enviados + " empleado(s) al ZKTeco SenseFace 3A. En máximo 10 segundos aparecerán en la lista de Usuarios del equipo listos para registrar su huella o rostro."
+        ));
     }
 }

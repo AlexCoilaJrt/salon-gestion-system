@@ -82,15 +82,15 @@ public class SecurityMonitorService {
 
         @Transactional(propagation = Propagation.REQUIRES_NEW)
         public void registerFailedAttempt(String username, String ipAddress, String userAgent, FailureReason reason) {
-
+                String normalizedUser = username != null ? username.trim().toLowerCase() : "desconocido";
                 LocalDateTime sinceTime = LocalDateTime.now().minusMinutes(blockDurationMinutes);
                 long consecutiveAttempts = intrusionAttemptRepository
-                                .countByIpAddressAndAttemptTimeAfter(ipAddress, sinceTime) + 1;
+                                .countByUsernameAndAttemptTimeAfter(normalizedUser, sinceTime) + 1;
 
                 boolean willCauseBlock = consecutiveAttempts >= maxFailedAttempts;
 
                 IntrusionAttempt attempt = IntrusionAttempt.builder()
-                                .username(username)
+                                .username(normalizedUser)
                                 .ipAddress(ipAddress)
                                 .userAgent(userAgent)
                                 .failureReason(reason)
@@ -102,10 +102,11 @@ public class SecurityMonitorService {
                 intrusionAttemptRepository.save(attempt);
 
                 log.info("Intento fallido registrado - Usuario: {}, IP: {}, Razon: {}, Intento #{}",
-                                username, ipAddress, reason, consecutiveAttempts);
+                                normalizedUser, ipAddress, reason, consecutiveAttempts);
 
                 if (willCauseBlock) {
-                        log.error("ALERTA: IP {} bloqueada por {} intentos fallidos", ipAddress, consecutiveAttempts);
+                        log.error("ALERTA: Usuario {} desde IP {} bloqueado por {} intentos fallidos",
+                                        normalizedUser, ipAddress, consecutiveAttempts);
                 }
         }
 
@@ -168,13 +169,15 @@ public class SecurityMonitorService {
 
         @Transactional
         public void cleanFailedAttemptsForUser(String username, String ipAddress) {
+                if (username == null) return;
+                String normalizedUser = username.trim().toLowerCase();
                 LocalDateTime sinceTime = LocalDateTime.now().minusMinutes(blockDurationMinutes);
-                List<IntrusionAttempt> attempts = intrusionAttemptRepository
-                                .findByUsernameAndAttemptTimeAfterOrderByAttemptTimeDesc(username, sinceTime);
-
-                if (!attempts.isEmpty()) {
-                        log.info("Limpiando {} intentos fallidos para usuario {} desde IP {}",
-                                        attempts.size(), username, ipAddress);
+                List<IntrusionAttempt> attemptsByUser = intrusionAttemptRepository
+                                .findByUsernameAndAttemptTimeAfterOrderByAttemptTimeDesc(normalizedUser, sinceTime);
+                if (!attemptsByUser.isEmpty()) {
+                        log.info("Limpiando {} intentos fallidos propios del usuario {} tras login exitoso",
+                                        attemptsByUser.size(), normalizedUser);
+                        intrusionAttemptRepository.deleteAll(attemptsByUser);
                 }
         }
 
@@ -217,23 +220,25 @@ public class SecurityMonitorService {
         public List<IntrusionAttempt> getRecentIntrusionAttempts(int hours) {
                 LocalDateTime sinceTime = LocalDateTime.now().minusHours(hours);
                 return intrusionAttemptRepository
-                                .findByIpAddressAndAttemptTimeAfterOrderByAttemptTimeDesc("*", sinceTime);
+                                .findByAttemptTimeAfterOrderByAttemptTimeDesc(sinceTime);
         }
 
-        public int getRemainingAttempts(String ipAddress) {
+        public int getRemainingAttempts(String usernameOrIp) {
+                String normalized = usernameOrIp != null ? usernameOrIp.trim().toLowerCase() : "";
                 LocalDateTime sinceTime = LocalDateTime.now().minusMinutes(blockDurationMinutes);
                 long failedAttempts = intrusionAttemptRepository
-                                .countByIpAddressAndAttemptTimeAfter(ipAddress, sinceTime);
+                                .countByUsernameAndAttemptTimeAfter(normalized, sinceTime);
 
                 int remaining = maxFailedAttempts - (int) failedAttempts;
                 return Math.max(0, remaining);
         }
 
-        public LocalDateTime getUnblockTime(String ipAddress) {
+        public LocalDateTime getUnblockTime(String usernameOrIp) {
+                String normalized = usernameOrIp != null ? usernameOrIp.trim().toLowerCase() : "";
                 LocalDateTime sinceTime = LocalDateTime.now().minusMinutes(blockDurationMinutes);
 
                 List<IntrusionAttempt> attempts = intrusionAttemptRepository
-                                .findByIpAddressAndAttemptTimeAfterOrderByAttemptTimeDesc(ipAddress, sinceTime);
+                                .findByUsernameAndAttemptTimeAfterOrderByAttemptTimeDesc(normalized, sinceTime);
 
                 if (attempts.isEmpty()) {
                         return null;
@@ -243,45 +248,57 @@ public class SecurityMonitorService {
         }
 
         public List<IntrusionAttemptDTO> listarIPsBloqueadas() {
-                LocalDateTime sinceTime = LocalDateTime.now().minusMinutes(blockDurationMinutes);
+                LocalDateTime sinceTime = LocalDateTime.now().minusHours(24);
 
                 List<IntrusionAttempt> todosIntentos = intrusionAttemptRepository
                                 .findByAttemptTimeAfterOrderByAttemptTimeDesc(sinceTime);
 
-                java.util.Map<String, java.util.List<IntrusionAttempt>> intentosPorIP = todosIntentos.stream()
-                                .collect(java.util.stream.Collectors.groupingBy(IntrusionAttempt::getIpAddress));
+                // Agrupar por Usuario intentado (para que cada usuario/correo que intentó entrar aparezca claramente)
+                java.util.Map<String, java.util.List<IntrusionAttempt>> intentosPorUsuario = todosIntentos.stream()
+                                .collect(java.util.stream.Collectors.groupingBy(
+                                                i -> (i.getUsername() != null && !i.getUsername().isBlank())
+                                                                ? i.getUsername().trim().toLowerCase()
+                                                                : i.getIpAddress()));
 
-                return intentosPorIP.entrySet().stream()
-                                .filter(entry -> entry.getValue().size() >= maxFailedAttempts)
+                LocalDateTime ventanaActiva = LocalDateTime.now().minusMinutes(blockDurationMinutes);
+
+                return intentosPorUsuario.entrySet().stream()
                                 .map(entry -> {
                                         List<IntrusionAttempt> intentos = entry.getValue();
                                         IntrusionAttempt ultimoIntento = intentos.get(0);
+                                        long intentosActivos = intentos.stream()
+                                                        .filter(i -> i.getAttemptTime() != null && i.getAttemptTime().isAfter(ventanaActiva))
+                                                        .count();
+                                        boolean bloqueadoActualmente = intentosActivos >= maxFailedAttempts;
 
                                         return IntrusionAttemptDTO.builder()
-                                                        .ipAddress(entry.getKey())
-                                                        .username(ultimoIntento.getUsername())
+                                                        .ipAddress(ultimoIntento.getIpAddress())
+                                                        .username(entry.getKey())
                                                         .totalIntentos(intentos.size())
                                                         .ultimoIntento(ultimoIntento.getAttemptTime())
-                                                        .tiempoDesbloqueo(ultimoIntento.getAttemptTime()
-                                                                        .plusMinutes(blockDurationMinutes))
-                                                        .motivoBloqueo(ultimoIntento.getFailureReason().toString())
+                                                        .tiempoDesbloqueo(bloqueadoActualmente
+                                                                        ? ultimoIntento.getAttemptTime().plusMinutes(blockDurationMinutes)
+                                                                        : null)
+                                                        .motivoBloqueo(bloqueadoActualmente ? "BLOQUEADO" : "INTENTOS_FALLIDOS")
                                                         .build();
                                 })
+                                .sorted((a, b) -> b.getUltimoIntento().compareTo(a.getUltimoIntento()))
                                 .collect(java.util.stream.Collectors.toList());
         }
 
         @Transactional
-        public void desbloquearIPManualmente(String ip, String motivo, String adminUsername,
+        public void desbloquearIPManualmente(String ipOrUsername, String motivo, String adminUsername,
                         String adminIp, String userAgent) {
 
-                if (!isIpBlocked(ip)) {
-                        log.warn("Intento de desbloquear IP no bloqueada: {}", ip);
-                        throw new RuntimeException("La IP " + ip + " no esta bloqueada actualmente");
-                }
+                LocalDateTime sinceTime = LocalDateTime.now().minusHours(24);
+                List<IntrusionAttempt> todos = intrusionAttemptRepository
+                                .findByAttemptTimeAfterOrderByAttemptTimeDesc(sinceTime);
 
-                LocalDateTime sinceTime = LocalDateTime.now().minusMinutes(blockDurationMinutes);
-                List<IntrusionAttempt> intentos = intrusionAttemptRepository
-                                .findByIpAddressAndAttemptTimeAfterOrderByAttemptTimeDesc(ip, sinceTime);
+                String target = ipOrUsername != null ? ipOrUsername.trim().toLowerCase() : "";
+                List<IntrusionAttempt> intentos = todos.stream()
+                                .filter(i -> target.equalsIgnoreCase(i.getIpAddress())
+                                                || target.equalsIgnoreCase(i.getUsername()))
+                                .collect(java.util.stream.Collectors.toList());
 
                 int cantidadIntentos = intentos.size();
                 String usuariosBloqueados = intentos.stream()
@@ -291,7 +308,7 @@ public class SecurityMonitorService {
                 LocalDateTime primerIntento = intentos.isEmpty() ? null
                                 : intentos.get(intentos.size() - 1).getAttemptTime();
 
-                intentos.forEach(intrusionAttemptRepository::delete);
+                intrusionAttemptRepository.deleteAll(intentos);
 
                 String detalles = String.format(
                                 "IP: %s | Admin: %s | Motivo: %s | Intentos eliminados: %d | Usuarios afectados: %s | Primer intento: %s",
@@ -311,5 +328,18 @@ public class SecurityMonitorService {
 
                 log.info(" IP {} desbloqueada manualmente por {}. Motivo: {}. Intentos eliminados: {}",
                                 ip, adminUsername, motivo, cantidadIntentos);
+        }
+
+        @Transactional
+        public int desbloquearTodasLasIPs(String adminUsername) {
+                long total = intrusionAttemptRepository.count();
+                intrusionAttemptRepository.deleteAll();
+                auditService.registerAction(
+                                "DESBLOQUEO_TODAS_IPS",
+                                "SECURITY",
+                                adminUsername,
+                                "Se eliminaron todos los registros de bloqueo de IP (" + total + " intentos).");
+                log.info("Todas las IPs fueron desbloqueadas manualmente por {} ({} registros limpiados)", adminUsername, total);
+                return (int) total;
         }
 }
