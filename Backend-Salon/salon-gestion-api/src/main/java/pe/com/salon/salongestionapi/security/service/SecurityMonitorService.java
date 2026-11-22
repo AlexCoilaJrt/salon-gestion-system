@@ -311,8 +311,8 @@ public class SecurityMonitorService {
                 intrusionAttemptRepository.deleteAll(intentos);
 
                 String detalles = String.format(
-                                "IP: %s | Admin: %s | Motivo: %s | Intentos eliminados: %d | Usuarios afectados: %s | Primer intento: %s",
-                                ip,
+                                "IP/Usuario: %s | Admin: %s | Motivo: %s | Intentos eliminados: %d | Usuarios afectados: %s | Primer intento: %s",
+                                ipOrUsername,
                                 adminUsername,
                                 motivo,
                                 cantidadIntentos,
@@ -326,8 +326,8 @@ public class SecurityMonitorService {
                                 detalles
                 );
 
-                log.info(" IP {} desbloqueada manualmente por {}. Motivo: {}. Intentos eliminados: {}",
-                                ip, adminUsername, motivo, cantidadIntentos);
+                log.info(" IP/Usuario {} desbloqueado manualmente por {}. Motivo: {}. Intentos eliminados: {}",
+                                ipOrUsername, adminUsername, motivo, cantidadIntentos);
         }
 
         @Transactional
