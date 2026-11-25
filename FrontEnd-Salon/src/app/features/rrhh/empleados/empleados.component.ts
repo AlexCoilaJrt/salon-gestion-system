@@ -15,6 +15,7 @@ import { KeyFilterModule } from 'primeng/keyfilter';
 import { MessageService } from 'primeng/api';
 import { RrhhService, Empleado, Especialidad } from '../services/rrhh.service';
 import { TurnoService, Turno } from '../services/turno.service';
+import { AuthService } from '../../../core/auth/services/auth.service';
 import { DropdownModule } from 'primeng/dropdown';
 
 @Component({
@@ -42,7 +43,19 @@ export class EmpleadosComponent implements OnInit {
   especialidades: Especialidad[] = [];
   turnos: Turno[] = [];
   private turnoService = inject(TurnoService);
+  private authService = inject(AuthService);
   loading = false;
+  bloqueoTurnoEstricto = false;
+  cambiandoBloqueoTurno = false;
+
+  get isAdmin(): boolean {
+    const user = this.authService.getCurrentUser();
+    const roles: any[] = user?.usuario?.roles || user?.roles || [];
+    return roles.some(r => {
+      const roleStr = typeof r === 'string' ? r.toUpperCase() : (r as any).nombre?.toUpperCase();
+      return roleStr === 'ADMIN' || roleStr === 'ROLE_ADMIN' || roleStr === 'ADMINISTRADOR' || roleStr === 'SUPERADMIN';
+    });
+  }
   today = new Date().toISOString().split('T')[0];
 
   // Dialog State
@@ -85,9 +98,44 @@ export class EmpleadosComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.cargarConfigBloqueoTurno();
     this.loadEspecialidades();
     this.loadTurnos();
     this.loadEmpleados();
+  }
+
+  cargarConfigBloqueoTurno() {
+    this.rrhhService.getConfigBloqueoTurno().subscribe({
+      next: (res) => this.bloqueoTurnoEstricto = !!res?.bloqueoEstricto,
+      error: () => this.bloqueoTurnoEstricto = false
+    });
+  }
+
+  toggleBloqueoTurnoAdmin() {
+    if (!this.isAdmin || this.cambiandoBloqueoTurno) return;
+    this.cambiandoBloqueoTurno = true;
+    const nuevo = !this.bloqueoTurnoEstricto;
+    this.rrhhService.setConfigBloqueoTurno(nuevo).subscribe({
+      next: (res) => {
+        this.bloqueoTurnoEstricto = !!res.bloqueoEstricto;
+        this.cambiandoBloqueoTurno = false;
+        this.loadEmpleados(0, this.pageSize, this.searchTerm);
+        this.messageService.add({
+          severity: this.bloqueoTurnoEstricto ? 'warn' : 'success',
+          summary: this.bloqueoTurnoEstricto ? 'Bloqueo por Turno Activado' : 'Especialistas Liberados en Caja',
+          detail: res.mensaje,
+          life: 5000
+        });
+      },
+      error: () => {
+        this.cambiandoBloqueoTurno = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: 'Solo el Administrador puede cambiar esta configuración.'
+        });
+      }
+    });
   }
 
   loadEmpleados(page: number = 0, size: number = this.pageSize, search?: string) {

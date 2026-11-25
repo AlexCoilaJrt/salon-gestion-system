@@ -74,6 +74,8 @@ export class CajaComponent implements OnInit {
 
   impresoraConfig: ImpresoraConfig | null = null;
   imprimiendoRed: boolean = false;
+  bloqueoTurnoEstricto: boolean = false;
+  cambiandoBloqueoTurno: boolean = false;
 
   get isAdmin(): boolean {
     const user = this.authService.getCurrentUser();
@@ -276,9 +278,44 @@ export class CajaComponent implements OnInit {
 
   ngOnInit() {
     this.verificarCaja();
+    this.cargarConfigBloqueoTurno();
     this.cargarEmpleados();
     this.cargarEmpresa();
     this.cargarConfiguracionImpresora();
+  }
+
+  cargarConfigBloqueoTurno() {
+    this.rrhhService.getConfigBloqueoTurno().subscribe({
+      next: (res) => this.bloqueoTurnoEstricto = !!res?.bloqueoEstricto,
+      error: () => this.bloqueoTurnoEstricto = false
+    });
+  }
+
+  toggleBloqueoTurnoAdmin() {
+    if (!this.isAdmin || this.cambiandoBloqueoTurno) return;
+    this.cambiandoBloqueoTurno = true;
+    const nuevoEstado = !this.bloqueoTurnoEstricto;
+    this.rrhhService.setConfigBloqueoTurno(nuevoEstado).subscribe({
+      next: (res) => {
+        this.bloqueoTurnoEstricto = !!res.bloqueoEstricto;
+        this.cambiandoBloqueoTurno = false;
+        this.cargarEmpleados();
+        this.messageService.add({
+          severity: this.bloqueoTurnoEstricto ? 'warn' : 'success',
+          summary: this.bloqueoTurnoEstricto ? 'Bloqueo por Turno Activado' : 'Especialistas Liberados (Modo Libre)',
+          detail: res.mensaje,
+          life: 5000
+        });
+      },
+      error: () => {
+        this.cambiandoBloqueoTurno = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: 'Solo el Administrador puede cambiar el modo de bloqueo por turno.'
+        });
+      }
+    });
   }
 
   cargarConfiguracionImpresora() {

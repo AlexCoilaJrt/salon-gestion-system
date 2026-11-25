@@ -55,4 +55,29 @@ public class EmpleadoController {
         empleadoService.eliminarEmpleado(id);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/config-bloqueo-turno")
+    public ResponseEntity<java.util.Map<String, Object>> obtenerConfigBloqueoTurno() {
+        boolean activo = empleadoService.isBloqueoFueraDeTurnoActivo();
+        return ResponseEntity.ok(java.util.Map.of(
+                "bloqueoEstricto", activo,
+                "mensaje", activo
+                        ? "Bloqueo Estricto ACTIVO: Solo especialistas dentro de su turno pueden recibir tickets."
+                        : "Modo Libre ACTIVO: Todos los especialistas activos están liberados para Caja y Cartilla."
+        ));
+    }
+
+    @PutMapping("/config-bloqueo-turno")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'ADMINISTRADOR') or hasAuthority('ROLE_ADMIN') or hasAuthority('ROLE_ADMINISTRADOR') or hasAuthority('ADMIN')")
+    public ResponseEntity<java.util.Map<String, Object>> actualizarConfigBloqueoTurno(
+            @RequestBody java.util.Map<String, Boolean> body) {
+        boolean activar = Boolean.TRUE.equals(body.get("bloqueoEstricto"));
+        empleadoService.actualizarBloqueoFueraDeTurno(activar);
+        return ResponseEntity.ok(java.util.Map.of(
+                "bloqueoEstricto", activar,
+                "mensaje", activar
+                        ? "Bloqueo por horario ACTIVADO: No se podrán asignar tickets a especialistas fuera de turno."
+                        : "Especialistas LIBERADOS (Modo Libre): Ahora se puede asignar y cobrar en Caja a cualquier especialista sin importar la hora del turno."
+        ));
+    }
 }

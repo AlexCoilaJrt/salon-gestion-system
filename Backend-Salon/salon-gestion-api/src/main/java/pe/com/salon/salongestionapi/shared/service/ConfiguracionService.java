@@ -40,6 +40,7 @@ public class ConfiguracionService {
     public static final String BIOMETRICO_AUTO_SYNC         = "BIOMETRICO_AUTO_SYNC";
     public static final String BIOMETRICO_INTERVALO_MINUTOS = "BIOMETRICO_INTERVALO_MINUTOS";
     public static final String BIOMETRICO_ACTIVO            = "BIOMETRICO_ACTIVO";
+    public static final String BLOQUEO_TICKETS_FUERA_TURNO  = "BLOQUEO_TICKETS_FUERA_TURNO";
 
     /**
      * Al levantar la aplicación por primera vez, inserta los valores por defecto
@@ -89,6 +90,8 @@ public class ConfiguracionService {
                 "Intervalo en minutos para la sincronización automática de asistencias");
         insertar(BIOMETRICO_ACTIVO, "true",
                 "Indica si el terminal biométrico está habilitado para uso en el sistema (true/false)");
+        insertar(BLOQUEO_TICKETS_FUERA_TURNO, "false",
+                "Si es true, bloquea asignar tickets/cobros en Caja y Cartilla a especialistas fuera de turno o sin asistencia. Si es false (Modo Libre), permite asignarlos en cualquier horario.");
 
         // Timeout de sesión por defecto: 24 horas (1440 minutos)
         configuracionRepository.findById(SESSION_TIMEOUT_MINUTES).ifPresentOrElse(config -> {

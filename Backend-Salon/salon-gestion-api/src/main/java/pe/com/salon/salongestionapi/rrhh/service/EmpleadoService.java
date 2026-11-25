@@ -28,6 +28,19 @@ public class EmpleadoService {
     private final pe.com.salon.salongestionapi.rrhh.repository.TurnoRepository turnoRepository;
     private final pe.com.salon.salongestionapi.rrhh.repository.AsistenciaRepository asistenciaRepository;
     private final pe.com.salon.salongestionapi.rrhh.service.biometrico.BiometricoService biometricoService;
+    private final pe.com.salon.salongestionapi.shared.service.ConfiguracionService configuracionService;
+
+    public boolean isBloqueoFueraDeTurnoActivo() {
+        return Boolean.TRUE.equals(configuracionService.getBooleanOrDefault(
+                pe.com.salon.salongestionapi.shared.service.ConfiguracionService.BLOQUEO_TICKETS_FUERA_TURNO, false));
+    }
+
+    public boolean actualizarBloqueoFueraDeTurno(boolean activarBloqueo) {
+        configuracionService.actualizar(
+                pe.com.salon.salongestionapi.shared.service.ConfiguracionService.BLOQUEO_TICKETS_FUERA_TURNO,
+                String.valueOf(activarBloqueo));
+        return activarBloqueo;
+    }
 
     private static final java.time.ZoneId ZONE_PERU = java.time.ZoneId.of("America/Lima");
 
@@ -260,6 +273,10 @@ public class EmpleadoService {
         if (!Boolean.TRUE.equals(empleado.getEstado())) {
             throw new BadRequestException("No se puede asignar el ticket: El especialista " + nombre + " se encuentra en estado INACTIVO.");
         }
+        // Si el Administrador tiene activado el Modo Libre (bloqueoEstricto = false), permitir cobrar/asignar a cualquier empleado activo
+        if (!isBloqueoFueraDeTurnoActivo()) {
+            return;
+        }
         pe.com.salon.salongestionapi.rrhh.entity.Turno turno = empleado.getTurno();
         if (turno == null || !Boolean.TRUE.equals(turno.getEstado())) {
             throw new BadRequestException("No se puede asignar el ticket: El especialista " + nombre + " no tiene un turno de trabajo activo asignado.");
@@ -277,6 +294,7 @@ public class EmpleadoService {
 
     private EmpleadoResponse mapToResponse(Empleado empleado) {
         pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad dispEfectiva = evaluarDisponibilidadEfectiva(empleado);
+        boolean bloqueoEstricto = isBloqueoFueraDeTurnoActivo();
         EmpleadoResponse response = new EmpleadoResponse();
         response.setId(empleado.getId());
         response.setNombres(empleado.getNombres());
@@ -298,16 +316,16 @@ public class EmpleadoService {
             response.setMotivoNoDisponible("Empleado Inactivo");
         } else if (empleado.getTurno() == null || !Boolean.TRUE.equals(empleado.getTurno().getEstado())) {
             response.setEstadoHorario("SIN_TURNO");
-            response.setHabilitadoParaAtencion(false);
-            response.setMotivoNoDisponible("Sin turno asignado");
+            response.setHabilitadoParaAtencion(!bloqueoEstricto);
+            response.setMotivoNoDisponible(bloqueoEstricto ? "Sin turno asignado" : null);
         } else if (dispEfectiva == pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad.EN_DESCANSO) {
             response.setEstadoHorario("EN_REFRIGERIO");
-            response.setHabilitadoParaAtencion(false);
-            response.setMotivoNoDisponible("En hora de refrigerio / descanso");
+            response.setHabilitadoParaAtencion(!bloqueoEstricto);
+            response.setMotivoNoDisponible(bloqueoEstricto ? "En hora de refrigerio / descanso" : null);
         } else if (dispEfectiva == pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad.AUSENTE) {
             response.setEstadoHorario("FUERA_DE_TURNO");
-            response.setHabilitadoParaAtencion(false);
-            response.setMotivoNoDisponible("Fuera de su horario de turno (" + empleado.getTurno().getHoraEntrada() + " - " + empleado.getTurno().getHoraSalida() + ")");
+            response.setHabilitadoParaAtencion(!bloqueoEstricto);
+            response.setMotivoNoDisponible(bloqueoEstricto ? "Fuera de su horario de turno (" + empleado.getTurno().getHoraEntrada() + " - " + empleado.getTurno().getHoraSalida() + ")" : null);
         } else {
             response.setEstadoHorario("EN_TURNO");
             response.setHabilitadoParaAtencion(true);

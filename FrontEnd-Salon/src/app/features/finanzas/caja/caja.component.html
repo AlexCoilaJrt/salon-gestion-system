@@ -12,7 +12,21 @@
         <p class="text-gray-500 dark:text-gray-400 text-xs mt-0.5 hidden sm:block">Administra las ventas, pagos y cuadre de tu turno.</p>
       </div>
       
-      <div *ngIf="sesionActiva" class="flex items-center gap-2.5">
+      <div *ngIf="sesionActiva" class="flex flex-wrap items-center gap-2.5">
+        <!-- Interruptor Exclusivo para Administrador: Liberar o Bloquear Especialistas Fuera de Turno -->
+        <button *ngIf="isAdmin"
+                type="button"
+                (click)="toggleBloqueoTurnoAdmin()"
+                [disabled]="cambiandoBloqueoTurno"
+                [title]="bloqueoTurnoEstricto ? 'Actualmente bloquea especialistas fuera de turno. Clic para liberar a todos en Caja.' : 'Modo Libre Activo: todos los especialistas están habilitados para cobrar en Caja. Clic para activar bloqueo por turno.'"
+                [ngClass]="bloqueoTurnoEstricto
+                  ? 'bg-red-500/15 text-red-500 border-red-500/40 hover:bg-red-500/25'
+                  : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/40 hover:bg-emerald-500/25'"
+                class="flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer">
+          <i class="pi" [ngClass]="bloqueoTurnoEstricto ? 'pi-lock' : 'pi-unlock'"></i>
+          <span>{{ bloqueoTurnoEstricto ? 'Bloqueo por Turno: ON' : 'Modo Libre (Todos Habilitados)' }}</span>
+        </button>
+
         <!-- Badge Indicador de Impresora XP-E260L -->
         <div class="hidden sm:flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800/80 px-2.5 py-1 rounded-xl border border-gray-200 dark:border-gray-700 text-xs text-gray-700 dark:text-gray-300"
              [title]="'Impresora Térmica: ' + (impresoraConfig?.ip || '192.168.123.100') + ':9100'">

@@ -5,6 +5,16 @@
       <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">Al registrar o editar un empleado, se envía automáticamente al biométrico ZKTeco SenseFace 3A.</p>
     </div>
     <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+      <button *ngIf="isAdmin" pButton
+              [icon]="bloqueoTurnoEstricto ? 'pi pi-lock' : 'pi pi-unlock'"
+              [loading]="cambiandoBloqueoTurno"
+              [label]="bloqueoTurnoEstricto ? 'Bloqueo Caja: ON (Estricto)' : 'Caja: Modo Libre (Liberados)'"
+              [ngClass]="bloqueoTurnoEstricto
+                ? 'p-button-outlined border-red-500 text-red-500 hover:bg-red-500/10'
+                : 'p-button-outlined border-emerald-500 text-emerald-500 hover:bg-emerald-500/10'"
+              title="Solo Admin: Permite liberar o bloquear a los especialistas en Caja cuando están fuera de su horario de turno"
+              class="w-full sm:w-auto font-bold whitespace-nowrap shrink-0"
+              (click)="toggleBloqueoTurnoAdmin()"></button>
       <button pButton icon="pi pi-sync" [loading]="sincronizandoBiometrico" label="Enviar Todos a ZKTeco"
               title="Envía todos los empleados activos al ZKTeco SenseFace 3A para que solo tengas que capturar su huella o rostro"
               class="w-full sm:w-auto p-button-outlined border-sky-500 text-sky-500 hover:bg-sky-500/10 font-bold whitespace-nowrap shrink-0"

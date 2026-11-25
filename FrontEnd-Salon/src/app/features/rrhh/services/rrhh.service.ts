@@ -96,6 +96,14 @@ export class RrhhService {
     return this.http.post<{ exito: boolean; empleadosEncolados: number; mensaje: string }>(`${API_URL}/biometrico/sincronizar-empleados`, {});
   }
 
+  getConfigBloqueoTurno(): Observable<{ bloqueoEstricto: boolean; mensaje: string }> {
+    return this.http.get<{ bloqueoEstricto: boolean; mensaje: string }>(`${API_URL}/empleados/config-bloqueo-turno`);
+  }
+
+  setConfigBloqueoTurno(bloqueoEstricto: boolean): Observable<{ bloqueoEstricto: boolean; mensaje: string }> {
+    return this.http.put<{ bloqueoEstricto: boolean; mensaje: string }>(`${API_URL}/empleados/config-bloqueo-turno`, { bloqueoEstricto });
+  }
+
   // === ESPECIALIDADES ===
   getEspecialidades(): Observable<Especialidad[]> {
     return this.http.get<Especialidad[]>(`${API_URL}/especialidades`);
