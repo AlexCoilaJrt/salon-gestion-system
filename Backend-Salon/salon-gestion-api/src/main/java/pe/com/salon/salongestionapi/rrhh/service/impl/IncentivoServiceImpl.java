@@ -25,7 +25,9 @@ import pe.com.salon.salongestionapi.finanzas.service.MotorComisionService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -33,6 +35,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class IncentivoServiceImpl implements IncentivoService {
+
+    private static final ZoneId ZONE_PERU = ZoneId.of("America/Lima");
 
     private final IncentivoComisionRepository incentivoRepository;
     private final EmpleadoRepository empleadoRepository;
@@ -103,7 +107,7 @@ public class IncentivoServiceImpl implements IncentivoService {
     @Override
     @Transactional(readOnly = true)
     public List<IncentivoResponse> getActiveIncentivos() {
-        return incentivoRepository.findActiveIncentivos(LocalDateTime.now()).stream()
+        return incentivoRepository.findActiveIncentivos(LocalDateTime.now(ZONE_PERU)).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -117,7 +121,7 @@ public class IncentivoServiceImpl implements IncentivoService {
     @Override
     @Transactional(readOnly = true)
     public List<MonitorComisionResponse> getMonitorComisiones(LocalDate fechaInicio, LocalDate fechaFin) {
-        LocalDate fInicio = fechaInicio != null ? fechaInicio : LocalDate.now();
+        LocalDate fInicio = fechaInicio != null ? fechaInicio : LocalDate.now(ZONE_PERU);
         LocalDate fFin = fechaFin != null ? fechaFin : fInicio;
 
         LocalDateTime inicioRango = fInicio.atStartOfDay();
@@ -127,7 +131,7 @@ public class IncentivoServiceImpl implements IncentivoService {
                 .filter(e -> e.getEstado() != null && e.getEstado())
                 .collect(Collectors.toList());
 
-        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivos(finRango);
+        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivosEnRango(inicioRango, finRango);
 
         List<MonitorComisionResponse> monitorList = new ArrayList<>();
         for (Empleado empleado : empleadosActivos) {
@@ -144,7 +148,19 @@ public class IncentivoServiceImpl implements IncentivoService {
             String search,
             int page,
             int size) {
-        LocalDate fInicio = fechaInicio != null ? fechaInicio : LocalDate.now();
+        return getMonitorComisionesPaginado(fechaInicio, fechaFin, search, null, page, size);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MonitorComisionPageResponse getMonitorComisionesPaginado(
+            LocalDate fechaInicio,
+            LocalDate fechaFin,
+            String search,
+            String tipoRemuneracion,
+            int page,
+            int size) {
+        LocalDate fInicio = fechaInicio != null ? fechaInicio : LocalDate.now(ZONE_PERU);
         LocalDate fFin = fechaFin != null ? fechaFin : fInicio;
 
         LocalDateTime inicioRango = fInicio.atStartOfDay();
@@ -154,7 +170,7 @@ public class IncentivoServiceImpl implements IncentivoService {
                 .filter(e -> e.getEstado() != null && e.getEstado())
                 .collect(Collectors.toList());
 
-        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivos(finRango);
+        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivosEnRango(inicioRango, finRango);
 
         List<MonitorComisionResponse> todosLosMonitores = new ArrayList<>();
         for (Empleado empleado : empleadosActivos) {
@@ -162,7 +178,7 @@ public class IncentivoServiceImpl implements IncentivoService {
         }
 
         // Filtro por término de búsqueda (search)
-        List<MonitorComisionResponse> filtrados;
+        List<MonitorComisionResponse> filtradosPorBusqueda;
         if (search != null && !search.isBlank()) {
             String q = search.trim().toLowerCase();
 
@@ -178,7 +194,7 @@ public class IncentivoServiceImpl implements IncentivoService {
 
             final Long finalTicketId = searchTicketId;
 
-            filtrados = todosLosMonitores.stream().filter(m -> {
+            filtradosPorBusqueda = todosLosMonitores.stream().filter(m -> {
                 boolean matchEmpleado = m.getEmpleadoNombreCompleto() != null
                         && m.getEmpleadoNombreCompleto().toLowerCase().contains(q);
                 boolean matchServicio = m.getDetallesServicios() != null && m.getDetallesServicios().stream().anyMatch(ds -> {
@@ -204,8 +220,44 @@ public class IncentivoServiceImpl implements IncentivoService {
                 return matchEmpleado || matchServicio;
             }).collect(Collectors.toList());
         } else {
-            filtrados = todosLosMonitores;
+            filtradosPorBusqueda = todosLosMonitores;
         }
+
+        // Contadores por modalidad sobre la lista filtrada por búsqueda
+        long countTodos = filtradosPorBusqueda.size();
+        long countSoloComision = filtradosPorBusqueda.stream()
+                .filter(m -> m.getTipoRemuneracion() == null || "SOLO_COMISION".equalsIgnoreCase(m.getTipoRemuneracion()))
+                .count();
+        long countHibrido = filtradosPorBusqueda.stream()
+                .filter(m -> "HIBRIDO".equalsIgnoreCase(m.getTipoRemuneracion()))
+                .count();
+        long countSoloFijo = filtradosPorBusqueda.stream()
+                .filter(m -> "SOLO_FIJO".equalsIgnoreCase(m.getTipoRemuneracion()))
+                .count();
+
+        // Filtro adicional por modalidad de remuneración (SOLO_COMISION, HIBRIDO, SOLO_FIJO)
+        List<MonitorComisionResponse> filtrados;
+        if (tipoRemuneracion != null && !tipoRemuneracion.isBlank() && !"TODOS".equalsIgnoreCase(tipoRemuneracion)) {
+            String tipoFiltro = tipoRemuneracion.trim().toUpperCase();
+            filtrados = filtradosPorBusqueda.stream()
+                    .filter(m -> {
+                        String tr = (m.getTipoRemuneracion() != null && !m.getTipoRemuneracion().isBlank())
+                                ? m.getTipoRemuneracion().toUpperCase()
+                                : "SOLO_COMISION";
+                        return tipoFiltro.equals(tr);
+                    })
+                    .collect(Collectors.toList());
+        } else {
+            filtrados = filtradosPorBusqueda;
+        }
+
+        // Ordenar: primero especialistas con ventas reales (de mayor a menor venta), luego por nombre alfabéticamente
+        filtrados = new ArrayList<>(filtrados);
+        filtrados.sort(
+                Comparator.comparing((MonitorComisionResponse m) -> m.getVentasHoy() != null ? m.getVentasHoy() : BigDecimal.ZERO)
+                        .reversed()
+                        .thenComparing(m -> m.getEmpleadoNombreCompleto() != null ? m.getEmpleadoNombreCompleto().toLowerCase() : "")
+        );
 
         // Métricas globales del período sobre la lista completa filtrada
         BigDecimal totalVentasPeriodo = filtrados.stream()
@@ -215,6 +267,15 @@ public class IncentivoServiceImpl implements IncentivoService {
         BigDecimal totalComisionesPeriodo = filtrados.stream()
                 .map(m -> m.getComisionesGanadasHoy() != null ? m.getComisionesGanadasHoy() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalSueldoFijoPeriodo = filtrados.stream()
+                .map(m -> m.getSueldoFijoPeriodo() != null ? m.getSueldoFijoPeriodo() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        long empleadosConSueldoFijo = filtrados.stream()
+                .filter(m -> "SOLO_FIJO".equalsIgnoreCase(m.getTipoRemuneracion())
+                        || "HIBRIDO".equalsIgnoreCase(m.getTipoRemuneracion()))
+                .count();
 
         long empleadosConVentas = filtrados.stream()
                 .filter(m -> m.getVentasHoy() != null && m.getVentasHoy().compareTo(BigDecimal.ZERO) > 0)
@@ -244,8 +305,14 @@ public class IncentivoServiceImpl implements IncentivoService {
                 .isLast(safePage >= totalPages - 1)
                 .totalVentasPeriodo(totalVentasPeriodo)
                 .totalComisionesPeriodo(totalComisionesPeriodo)
+                .totalSueldoFijoPeriodo(totalSueldoFijoPeriodo)
+                .empleadosConSueldoFijo(empleadosConSueldoFijo)
                 .empleadosConVentas(empleadosConVentas)
                 .totalEmpleados(totalElements)
+                .countTodos(countTodos)
+                .countSoloComision(countSoloComision)
+                .countHibrido(countHibrido)
+                .countSoloFijo(countSoloFijo)
                 .build();
     }
 
@@ -259,17 +326,22 @@ public class IncentivoServiceImpl implements IncentivoService {
         response.setEmpleadoId(empleado.getId());
         response.setEmpleadoNombreCompleto(empleado.getNombres() + " " + empleado.getApellidos());
 
-        // Determinar Asistencia
+        // Determinar Asistencia real en el período consultado (Zona Horaria Perú)
         boolean asistenciaActiva = false;
-        LocalDate fechaAsistencia = fFin.isEqual(LocalDate.now()) ? LocalDate.now() : fFin;
-        java.util.Optional<RegistroAsistencia> asistenciaOpt = asistenciaRepository
-                .findByEmpleadoIdAndFecha(empleado.getId(), fechaAsistencia);
-        if (asistenciaOpt.isPresent()) {
-            RegistroAsistencia asis = asistenciaOpt.get();
-            if (fechaAsistencia.isEqual(LocalDate.now())) {
+        LocalDate hoyPeru = LocalDate.now(ZONE_PERU);
+        LocalDate fInicio = inicioRango.toLocalDate();
+        if (!hoyPeru.isBefore(fInicio) && !hoyPeru.isAfter(fFin)) {
+            java.util.Optional<RegistroAsistencia> asistenciaHoyOpt = asistenciaRepository
+                    .findByEmpleadoIdAndFecha(empleado.getId(), hoyPeru);
+            if (asistenciaHoyOpt.isPresent()) {
+                RegistroAsistencia asis = asistenciaHoyOpt.get();
                 asistenciaActiva = asis.getHoraEntrada() != null && asis.getHoraSalida() == null;
-            } else {
-                asistenciaActiva = asis.getHoraEntrada() != null;
+            }
+        } else {
+            java.util.Optional<RegistroAsistencia> asistenciaOpt = asistenciaRepository
+                    .findByEmpleadoIdAndFecha(empleado.getId(), fFin);
+            if (asistenciaOpt.isPresent()) {
+                asistenciaActiva = asistenciaOpt.get().getHoraEntrada() != null;
             }
         }
         response.setAsistenciaActiva(asistenciaActiva);
@@ -342,7 +414,7 @@ public class IncentivoServiceImpl implements IncentivoService {
 
         for (TicketDetalle detalle : detallesPeriodo) {
             Long especialidadId = null;
-            String servicioNombre = "Producto / Otro";
+            String servicioNombre = "Servicio / Producto";
             String categoriaNombre = "-";
             String especialidadAplicada = "-";
 
@@ -355,6 +427,9 @@ public class IncentivoServiceImpl implements IncentivoService {
                     especialidadId = detalle.getServicio().getEspecialidadRequerida().getId();
                     especialidadAplicada = detalle.getServicio().getEspecialidadRequerida().getNombre();
                 }
+            } else if (detalle.getProducto() != null) {
+                servicioNombre = detalle.getProducto().getNombre();
+                categoriaNombre = "Producto";
             }
 
             LocalDate fechaVenta = (detalle.getTicket() != null && detalle.getTicket().getFechaEmision() != null)
@@ -383,6 +458,9 @@ public class IncentivoServiceImpl implements IncentivoService {
             if (detalle.getComisionMonto() != null) {
                 gananciaFinalLinea = detalle.getComisionMonto();
             }
+            if ("SOLO_FIJO".equalsIgnoreCase(tipoRem)) {
+                gananciaFinalLinea = BigDecimal.ZERO;
+            }
 
             comisionGanadaTotal = comisionGanadaTotal.add(gananciaFinalLinea);
 
@@ -392,12 +470,17 @@ public class IncentivoServiceImpl implements IncentivoService {
             ds.setServicioNombre(servicioNombre);
             ds.setCategoriaNombre(categoriaNombre);
             ds.setEspecialidadAplicada(especialidadAplicada);
-            ds.setTipoPago(gananciaFinalLinea.compareTo(BigDecimal.ZERO) == 0 ? "Sueldo Fijo" : "Comisión");
-            ds.setPorcentajeAplicado(BigDecimal.ZERO);
-            if (detalle.getSubtotal().compareTo(BigDecimal.ZERO) > 0) {
-                ds.setPorcentajeAplicado(gananciaFinalLinea.multiply(new BigDecimal("100"))
-                        .divide(detalle.getSubtotal(), 2, java.math.RoundingMode.HALF_UP));
+            ds.setTipoPago("SOLO_FIJO".equalsIgnoreCase(tipoRem) || gananciaFinalLinea.compareTo(BigDecimal.ZERO) == 0 ? "Sueldo Fijo" : "Comisión");
+            BigDecimal porcentajeRealLinea = BigDecimal.ZERO;
+            if (!"SOLO_FIJO".equalsIgnoreCase(tipoRem)) {
+                if (detalle.getComisionPorcentaje() != null && detalle.getComisionPorcentaje().compareTo(BigDecimal.ZERO) > 0) {
+                    porcentajeRealLinea = detalle.getComisionPorcentaje();
+                } else if (detalle.getSubtotal() != null && detalle.getSubtotal().compareTo(BigDecimal.ZERO) > 0) {
+                    porcentajeRealLinea = gananciaFinalLinea.multiply(new BigDecimal("100"))
+                            .divide(detalle.getSubtotal(), 2, java.math.RoundingMode.HALF_UP);
+                }
             }
+            ds.setPorcentajeAplicado(porcentajeRealLinea);
             ds.setPrecioCobrado(detalle.getSubtotal());
             ds.setComisionGanada(gananciaFinalLinea);
             LocalDateTime fechaHoraVenta = (detalle.getTicket() != null && detalle.getTicket().getFechaEmision() != null)
@@ -407,21 +490,37 @@ public class IncentivoServiceImpl implements IncentivoService {
             detalleServicios.add(ds);
         }
 
-        // Calcular ganancia del periodo para el especialista (fila principal)
-        // Sueldo proporcional con la misma formula que Liquidaciones: sueldo / 30 x dias
-        BigDecimal montoFijoPeriodo = calcularSueldoProporcional(
-                baseMonto, inicioRango.toLocalDate(), fFin, empleado.getFechaIngreso());
-
-        BigDecimal gananciaTotal;
-        if ("SOLO_FIJO".equalsIgnoreCase(tipoRem)) {
-            gananciaTotal = montoFijoPeriodo;
-        } else if ("SOLO_COMISION".equalsIgnoreCase(tipoRem)) {
-            gananciaTotal = comisionGanadaTotal;
-        } else { // HIBRIDO
-            gananciaTotal = montoFijoPeriodo.add(comisionGanadaTotal);
+        // Si el especialista comisiona por servicios y su porcentaje base en especialidad está en 0,
+        // reflejar el porcentaje real efectivo calculado sobre sus ventas reales del período
+        if (!"SOLO_FIJO".equalsIgnoreCase(tipoRem)
+                && response.getTotalComisionPorcentaje() != null
+                && response.getTotalComisionPorcentaje().compareTo(BigDecimal.ZERO) == 0
+                && response.getVentasHoy() != null
+                && response.getVentasHoy().compareTo(BigDecimal.ZERO) > 0
+                && comisionGanadaTotal.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal porcEfectivo = comisionGanadaTotal.multiply(new BigDecimal("100"))
+                    .divide(response.getVentasHoy(), 2, java.math.RoundingMode.HALF_UP);
+            response.setTotalComisionPorcentaje(porcEfectivo);
         }
 
-        response.setComisionesGanadasHoy(gananciaTotal);
+        // Calcular sueldo fijo proporcional del periodo (solo para SOLO_FIJO e HIBRIDO)
+        // Sueldo proporcional con la misma formula que Liquidaciones: sueldo / 30 x dias
+        BigDecimal montoFijoPeriodo = BigDecimal.ZERO;
+        if ("SOLO_FIJO".equalsIgnoreCase(tipoRem) || "HIBRIDO".equalsIgnoreCase(tipoRem)) {
+            montoFijoPeriodo = calcularSueldoProporcional(
+                    baseMonto, inicioRango.toLocalDate(), fFin, empleado.getFechaIngreso());
+        }
+
+        if ("SOLO_FIJO".equalsIgnoreCase(tipoRem)) {
+            comisionGanadaTotal = BigDecimal.ZERO;
+        }
+
+        BigDecimal gananciaTotal = montoFijoPeriodo.add(comisionGanadaTotal);
+
+        // comisionesGanadasHoy contiene EXCLUSIVAMENTE las comisiones reales generadas por ventas/servicios
+        response.setComisionesGanadasHoy(comisionGanadaTotal);
+        response.setSueldoFijoPeriodo(montoFijoPeriodo);
+        response.setGananciaTotalPeriodo(gananciaTotal);
         response.setDetallesServicios(detalleServicios);
         return response;
     }

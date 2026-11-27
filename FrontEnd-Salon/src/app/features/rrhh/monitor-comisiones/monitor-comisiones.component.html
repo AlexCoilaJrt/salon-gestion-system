@@ -1,162 +1,193 @@
-<div class="card p-4 sm:p-6 bg-white dark:bg-[#1e1e1e] rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 flex flex-col gap-5">
+<div class="card p-3.5 sm:p-4 bg-white dark:bg-[#1e1e1e] rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 flex flex-col gap-3">
   
-  <!-- CABECERA: Título, Badge de Estado y Botón Actualizar -->
-  <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-gray-100 dark:border-gray-800 pb-5">
-    <div>
-      <div class="flex items-center gap-3">
-        <h2 class="text-lg sm:text-xl font-bold text-gray-800 dark:text-gray-100 m-0">Monitor de Comisiones</h2>
-        <span *ngIf="modoFiltro === 'hoy'" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-sm">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> En Vivo
-        </span>
-        <span *ngIf="modoFiltro !== 'hoy'" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-          <i class="pi pi-history text-[10px] text-[#bca028]"></i> Histórico
-        </span>
-      </div>
-      <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1 m-0">
-        Monitoreo en tiempo real y cálculo histórico de comisiones, incentivos y producción por especialista.
-      </p>
+  <!-- CABECERA COMPACTA: Título, Badge de Estado, Navegador de Fecha y Actualizar -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-gray-100 dark:border-gray-800 pb-2.5">
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <h2 class="text-base sm:text-lg font-bold text-gray-800 dark:text-gray-100 m-0">Monitor de Comisiones</h2>
+      <span *ngIf="modoFiltro === 'hoy'" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> En Vivo
+      </span>
+      <span *ngIf="modoFiltro !== 'hoy'" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
+        <i class="pi pi-history text-[10px] text-[#bca028]"></i> Histórico
+      </span>
     </div>
 
     <!-- Navegación de Período y Botón Actualizar -->
-    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-start lg:justify-end">
-      <!-- Navegador Rápido < Fecha > -->
-      <div class="flex items-center bg-gray-50 dark:bg-[#252525] rounded-xl border border-gray-200 dark:border-gray-700 p-1">
-        <button pButton icon="pi pi-chevron-left" class="p-button-text p-button-sm !p-1.5 !w-8 !h-8 text-gray-600 dark:text-gray-300 hover:text-[#bca028]" 
+    <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+      <div class="flex items-center bg-gray-50 dark:bg-[#252525] rounded-lg border border-gray-200 dark:border-gray-700 px-1 py-0.5">
+        <button pButton icon="pi pi-chevron-left" class="p-button-text p-button-sm !p-1 !w-6 !h-6 text-gray-600 dark:text-gray-300 hover:text-[#bca028]" 
                 (click)="navegarPeriodo(-1)" pTooltip="Período anterior" tooltipPosition="top"></button>
         
-        <div class="px-3 text-xs font-bold text-gray-800 dark:text-gray-100 flex items-center gap-1.5 select-none whitespace-nowrap">
-          <i class="pi pi-calendar text-[#bca028]"></i>
+        <div class="px-2.5 text-xs font-bold text-gray-800 dark:text-gray-100 flex items-center gap-1.5 select-none whitespace-nowrap">
+          <i class="pi pi-calendar text-[#bca028] text-[11px]"></i>
           <span>{{ fechaDisplay }}</span>
         </div>
 
-        <button pButton icon="pi pi-chevron-right" class="p-button-text p-button-sm !p-1.5 !w-8 !h-8 text-gray-600 dark:text-gray-300 hover:text-[#bca028]" 
+        <button pButton icon="pi pi-chevron-right" class="p-button-text p-button-sm !p-1 !w-6 !h-6 text-gray-600 dark:text-gray-300 hover:text-[#bca028]" 
                 (click)="navegarPeriodo(1)" pTooltip="Período siguiente" tooltipPosition="top"></button>
       </div>
 
       <button pButton icon="pi pi-refresh" label="Actualizar" [loading]="loading" 
-              class="p-button-outlined p-button-sm shrink-0 border-gray-300 dark:border-gray-700 hover:border-[#bca028] text-gray-700 dark:text-gray-200" 
+              class="p-button-outlined p-button-sm shrink-0 !py-1 !px-2.5 !text-xs border-gray-300 dark:border-gray-700 hover:border-[#bca028] text-gray-700 dark:text-gray-200" 
               (click)="loadMonitor()"></button>
     </div>
   </div>
 
-  <!-- BARRA DE FILTROS: Hoy / Esta Semana / Selector por Día / Rango / Buscador -->
-  <div class="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 p-3 bg-gray-50/70 dark:bg-[#252525]/60 rounded-xl border border-gray-100 dark:border-gray-800">
-    <div class="flex flex-wrap items-center gap-2">
-      <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mr-1">Filtrar:</span>
-      
-      <!-- Botón HOY -->
-      <button type="button" (click)="setFiltroHoy()" 
-              [ngClass]="modoFiltro === 'hoy' ? 'bg-[#bca028] text-white shadow-sm font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
-              class="px-3.5 py-1.5 rounded-lg text-xs transition-all flex items-center gap-1.5 cursor-pointer">
-        <i class="pi pi-clock text-[11px]"></i> Hoy
-      </button>
-
-      <!-- Botón ESTA SEMANA -->
-      <button type="button" (click)="setFiltroSemana()" 
-              [ngClass]="modoFiltro === 'semana' ? 'bg-[#bca028] text-white shadow-sm font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
-              class="px-3.5 py-1.5 rounded-lg text-xs transition-all flex items-center gap-1.5 cursor-pointer">
-        <i class="pi pi-calendar-plus text-[11px]"></i> Esta Semana
-      </button>
-
-      <!-- Botón ESTE MES -->
-      <button type="button" (click)="setFiltroMes()" 
-              [ngClass]="modoFiltro === 'mes' ? 'bg-[#bca028] text-white shadow-sm font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
-              class="px-3.5 py-1.5 rounded-lg text-xs transition-all flex items-center gap-1.5 cursor-pointer">
-        <i class="pi pi-calendar text-[11px]"></i> Este Mes
-      </button>
+  <!-- TARJETAS KPI COMPACTAS EN 1 LÍNEA -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+    <!-- 1. Ventas / Aporte Total del Período -->
+    <div class="px-3.5 py-2 bg-gradient-to-br from-amber-50/50 to-orange-50/20 dark:from-[#2a2415] dark:to-[#1e1e1e] rounded-lg border border-amber-200/50 dark:border-[#bca028]/20 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#bca028]/15 text-[#bca028] flex items-center justify-center text-sm font-bold shrink-0">
+          <i class="pi pi-shopping-bag"></i>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 leading-tight">
+            {{ filtroModalidad === 'SOLO_FIJO' ? 'Total Aportado (Sueldo Fijo)' : 'Total Ventas (Período)' }}
+          </div>
+          <div class="text-base sm:text-lg font-black text-gray-900 dark:text-white leading-tight">S/ {{ ventasTotalesPeriodo | number:'1.2-2' }}</div>
+        </div>
+      </div>
     </div>
 
-    <!-- BUSCADOR CON LUPA DEDICADO (Espacio marcado en rojo) -->
-    <div class="relative flex-1 min-w-[220px] max-w-md">
-      <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none text-xs"></i>
-      <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()"
-             placeholder="Buscar especialista o servicio..."
-             class="w-full bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-gray-700 rounded-lg !pl-10 !pr-8 py-2 text-xs text-gray-800 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:border-[#bca028] transition-colors shadow-sm" />
-      <button *ngIf="searchTerm" (click)="limpiarBusqueda()" type="button"
-              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xs p-1 cursor-pointer"
-              title="Limpiar búsqueda">
-        <i class="pi pi-times"></i>
-      </button>
+    <!-- 2. Comisiones Totales Generadas -->
+    <div class="px-3.5 py-2 bg-gradient-to-br from-yellow-50/50 to-amber-50/20 dark:from-[#252210] dark:to-[#1e1e1e] rounded-lg border border-yellow-200/50 dark:border-yellow-600/20 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#bca028]/15 text-[#bca028] flex items-center justify-center text-sm font-bold shrink-0">
+          <i class="pi pi-dollar"></i>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-[#bca028] leading-tight">Total Comisiones Generadas</div>
+          <div class="text-base sm:text-lg font-black text-[#bca028] leading-tight">
+            <span *ngIf="filtroModalidad !== 'SOLO_FIJO'">S/ {{ comisionesTotalesPeriodo | number:'1.2-2' }}</span>
+            <span *ngIf="filtroModalidad === 'SOLO_FIJO'" class="text-gray-400 dark:text-gray-500 text-xs font-bold">No aplica (Solo Sueldo Fijo)</span>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- Selectores con Calendario -->
-    <div class="flex flex-wrap items-center gap-2">
-      <!-- Elegir Día Específico -->
-      <div class="flex items-center gap-1.5">
-        <p-datepicker [(ngModel)]="fechaCalendarDia" (ngModelChange)="onDiaChange($event)" 
-                      dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Elegir otro día..." appendTo="body"
-                      styleClass="p-inputtext-sm text-xs !w-44" inputStyleClass="!text-xs !py-1.5">
-        </p-datepicker>
+    <!-- 3. Especialistas con Producción -->
+    <div class="px-3.5 py-2 bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-[#242424] dark:to-[#1e1e1e] rounded-lg border border-gray-200 dark:border-gray-700 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 flex items-center justify-center text-sm font-bold shrink-0">
+          <i class="pi pi-users"></i>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 leading-tight">Especialistas con Ventas</div>
+          <div class="text-base sm:text-lg font-black text-gray-900 dark:text-white leading-tight">
+            {{ empleadosConVentas }} <span class="text-xs font-normal text-gray-400">/ {{ empleadosActivosCount }} mostrados</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARRA UNIFICADA Y COMPACTA DE CONTROLES (FECHAS + BUSCADOR + MODALIDAD + ACCIONES) -->
+  <div class="flex flex-col gap-2 p-2.5 bg-gray-50/70 dark:bg-[#252525]/60 rounded-xl border border-gray-100 dark:border-gray-800">
+    <!-- Fila 1: Filtros de Fecha, Buscador y Calendarios -->
+    <div class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+      <!-- Botones rápidos Hoy / Semana / Mes -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mr-0.5">Período:</span>
+        
+        <button type="button" (click)="setFiltroHoy()" 
+                [ngClass]="modoFiltro === 'hoy' ? 'bg-[#bca028] text-white shadow-sm font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
+                class="px-2.5 py-1 rounded-md text-xs transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap">
+          <i class="pi pi-clock text-[10px]"></i> Hoy
+        </button>
+
+        <button type="button" (click)="setFiltroSemana()" 
+                [ngClass]="modoFiltro === 'semana' ? 'bg-[#bca028] text-white shadow-sm font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
+                class="px-2.5 py-1 rounded-md text-xs transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap">
+          <i class="pi pi-calendar-plus text-[10px]"></i> Semana
+        </button>
+
+        <button type="button" (click)="setFiltroMes()" 
+                [ngClass]="modoFiltro === 'mes' ? 'bg-[#bca028] text-white shadow-sm font-bold' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
+                class="px-2.5 py-1 rounded-md text-xs transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap">
+          <i class="pi pi-calendar text-[10px]"></i> Mes
+        </button>
       </div>
 
-      <!-- Elegir Rango / Semana Personalizada -->
-      <div class="flex items-center gap-1.5">
+      <!-- Buscador Central -->
+      <div class="relative flex-1 min-w-[200px]">
+        <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none text-xs"></i>
+        <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()"
+               placeholder="Buscar especialista, servicio o #orden..."
+               class="w-full bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-gray-700 rounded-md !pl-8 !pr-7 py-1 text-xs text-gray-800 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:border-[#bca028] transition-colors" />
+        <button *ngIf="searchTerm" (click)="limpiarBusqueda()" type="button"
+                class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xs p-0.5 cursor-pointer"
+                title="Limpiar búsqueda">
+          <i class="pi pi-times text-[10px]"></i>
+        </button>
+      </div>
+
+      <!-- Selectores con Calendario -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <p-datepicker [(ngModel)]="fechaCalendarDia" (ngModelChange)="onDiaChange($event)" 
+                      dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Día..." appendTo="body"
+                      styleClass="p-inputtext-sm text-xs !w-36" inputStyleClass="!text-xs !py-1 !px-2">
+        </p-datepicker>
+
         <p-datepicker [(ngModel)]="rangoFechas" selectionMode="range" [readonlyInput]="true" 
                       (ngModelChange)="onRangoChange($event)" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"
-                      placeholder="Rango o Semana..." styleClass="p-inputtext-sm text-xs !w-56" inputStyleClass="!text-xs !py-1.5">
+                      placeholder="Rango fechas..." styleClass="p-inputtext-sm text-xs !w-44" inputStyleClass="!text-xs !py-1 !px-2">
         </p-datepicker>
       </div>
     </div>
-  </div>
 
-  <!-- TARJETAS KPI DE RESUMEN DEL PERÍODO -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-    <!-- Ventas del Período -->
-    <div class="p-3.5 bg-gradient-to-br from-amber-50/50 to-orange-50/20 dark:from-[#2a2415] dark:to-[#1e1e1e] rounded-xl border border-amber-200/50 dark:border-[#bca028]/20 flex items-center justify-between">
-      <div>
-        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Total Ventas (Período)</div>
-        <div class="text-xl font-black text-gray-900 dark:text-white mt-0.5">S/ {{ ventasTotalesPeriodo | number:'1.2-2' }}</div>
-      </div>
-      <div class="w-10 h-10 rounded-xl bg-[#bca028]/15 text-[#bca028] flex items-center justify-center text-lg font-bold">
-        <i class="pi pi-shopping-bag"></i>
-      </div>
-    </div>
+    <!-- Fila 2: Modalidad de Pago (Izquierda) + Expandir/Colapsar Todo (Derecha) en 1 sola línea -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-gray-200/60 dark:border-gray-700/60">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mr-0.5">Modalidad:</span>
 
-    <!-- Comisiones Totales -->
-    <div class="p-3.5 bg-gradient-to-br from-yellow-50/50 to-amber-50/20 dark:from-[#252210] dark:to-[#1e1e1e] rounded-xl border border-yellow-200/50 dark:border-yellow-600/20 flex items-center justify-between">
-      <div>
-        <div class="text-[11px] font-bold uppercase tracking-wider text-[#bca028]">Total Ganancias del Período</div>
-        <div class="text-xl font-black text-[#bca028] mt-0.5">S/ {{ comisionesTotalesPeriodo | number:'1.2-2' }}</div>
-      </div>
-      <div class="w-10 h-10 rounded-xl bg-[#bca028]/15 text-[#bca028] flex items-center justify-center text-lg font-bold">
-        <i class="pi pi-dollar"></i>
-      </div>
-    </div>
+        <button type="button" (click)="setFiltroModalidad('TODOS')"
+                [ngClass]="filtroModalidad === 'TODOS' ? 'bg-[#bca028] text-white font-bold shadow-sm border-[#bca028]' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
+                class="px-2.5 py-0.5 rounded-md text-xs border transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+          <span>Todos</span>
+          <span class="px-1.5 rounded-full text-[10px]"
+                [ngClass]="filtroModalidad === 'TODOS' ? 'bg-black/20 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'">{{ countTodos }}</span>
+        </button>
 
-    <!-- Especialistas con Producción -->
-    <div class="p-3.5 bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-[#242424] dark:to-[#1e1e1e] rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-between">
-      <div>
-        <div class="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Especialistas con Ventas</div>
-        <div class="text-xl font-black text-gray-900 dark:text-white mt-0.5">{{ empleadosConVentas }} <span class="text-xs font-normal text-gray-400">/ {{ empleadosActivosCount }} registrados</span></div>
-      </div>
-      <div class="w-10 h-10 rounded-xl bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 flex items-center justify-center text-lg font-bold">
-        <i class="pi pi-users"></i>
-      </div>
-    </div>
-  </div>
+        <button type="button" (click)="setFiltroModalidad('SOLO_COMISION')"
+                [ngClass]="filtroModalidad === 'SOLO_COMISION' ? 'bg-blue-600 text-white font-bold shadow-sm border-blue-600' : 'bg-white dark:bg-[#1e1e1e] text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800/60 hover:border-blue-500'"
+                class="px-2.5 py-0.5 rounded-md text-xs border transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap">
+          <i class="pi pi-percentage text-[9px]"></i>
+          <span>Solo Comisión</span>
+          <span class="px-1.5 rounded-full text-[10px]"
+                [ngClass]="filtroModalidad === 'SOLO_COMISION' ? 'bg-black/20 text-white' : 'bg-blue-500/10 text-blue-600 dark:text-blue-400'">{{ countSoloComision }}</span>
+        </button>
 
-  <!-- BARRA DE ACCIONES DE LA TABLA (Expandir/Colapsar y Contador) -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 pb-1">
-    <div class="flex items-center gap-2 text-xs">
-      <span *ngIf="empleadosConVentas > 0" class="text-emerald-700 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-md border border-emerald-200 dark:border-emerald-800 flex items-center gap-1.5">
-        <i class="pi pi-check-circle text-xs"></i>
-        <span>{{ empleadosConVentas }} especialista(s) con ventas registradas</span>
-      </span>
-      <span *ngIf="empleadosConVentas === 0" class="text-amber-700 dark:text-amber-400 font-medium bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 rounded-md border border-amber-200 dark:border-amber-800 flex items-center gap-1.5">
-        <i class="pi pi-info-circle text-xs"></i>
-        <span>0 ventas registradas para el día {{ fechaDisplay }}. Los servicios cobrados se desplegarán con su fecha al registrar ventas.</span>
-      </span>
-    </div>
+        <button type="button" (click)="setFiltroModalidad('HIBRIDO')"
+                [ngClass]="filtroModalidad === 'HIBRIDO' ? 'bg-emerald-600 text-white font-bold shadow-sm border-emerald-600' : 'bg-white dark:bg-[#1e1e1e] text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 hover:border-emerald-500'"
+                class="px-2.5 py-0.5 rounded-md text-xs border transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap">
+          <i class="pi pi-sliders-h text-[9px]"></i>
+          <span>Híbrido</span>
+          <span class="px-1.5 rounded-full text-[10px]"
+                [ngClass]="filtroModalidad === 'HIBRIDO' ? 'bg-black/20 text-white' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'">{{ countHibrido }}</span>
+        </button>
 
-    <div class="flex items-center gap-2 self-end sm:self-auto">
-      <button type="button" (click)="expandirTodo()" 
-              class="px-2.5 py-1 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#252525] text-gray-700 dark:text-gray-300 hover:border-[#bca028] hover:text-[#bca028] transition-all flex items-center gap-1.5 shadow-sm font-medium cursor-pointer">
-        <i class="pi pi-angle-double-down text-[11px] text-[#bca028]"></i> Expandir Todo
-      </button>
-      <button type="button" (click)="colapsarTodo()" 
-              class="px-2.5 py-1 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#252525] text-gray-700 dark:text-gray-300 hover:border-gray-400 transition-all flex items-center gap-1.5 shadow-sm font-medium cursor-pointer">
-        <i class="pi pi-angle-double-up text-[11px]"></i> Colapsar Todo
-      </button>
+        <button type="button" (click)="setFiltroModalidad('SOLO_FIJO')"
+                [ngClass]="filtroModalidad === 'SOLO_FIJO' ? 'bg-indigo-600 text-white font-bold shadow-sm border-indigo-600' : 'bg-white dark:bg-[#1e1e1e] text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800/60 hover:border-indigo-500'"
+                class="px-2.5 py-0.5 rounded-md text-xs border transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap">
+          <i class="pi pi-wallet text-[9px]"></i>
+          <span>Solo Sueldo Fijo</span>
+          <span class="px-1.5 rounded-full text-[10px]"
+                [ngClass]="filtroModalidad === 'SOLO_FIJO' ? 'bg-black/20 text-white' : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'">{{ countSoloFijo }}</span>
+        </button>
+      </div>
+
+      <!-- Botones Expandir / Colapsar Todo en 1 línea -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" (click)="expandirTodo()" 
+                class="px-2.5 py-0.5 text-xs rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 hover:border-[#bca028] hover:text-[#bca028] transition-all flex items-center gap-1 font-medium cursor-pointer whitespace-nowrap">
+          <i class="pi pi-angle-double-down text-[10px] text-[#bca028]"></i> Expandir Todo
+        </button>
+        <button type="button" (click)="colapsarTodo()" 
+                class="px-2.5 py-0.5 text-xs rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 hover:border-gray-400 transition-all flex items-center gap-1 font-medium cursor-pointer whitespace-nowrap">
+          <i class="pi pi-angle-double-up text-[10px]"></i> Colapsar Todo
+        </button>
+      </div>
     </div>
   </div>
 
@@ -166,13 +197,13 @@
       <ng-template pTemplate="header">
         <tr>
           <th style="min-width: 250px">Empleado / Servicio</th>
-          <th style="min-width: 150px" class="text-center">N° Orden</th>
-          <th style="min-width: 140px">Estado / Categoría</th>
-          <th style="min-width: 150px">Comisión Base / Tipo Pago</th>
-          <th style="min-width: 160px">Incentivos / Precio Cobrado</th>
-          <th style="min-width: 160px">Comisión / Fórmula %</th>
-          <th style="min-width: 130px" class="text-right">{{ columnaVentasTitulo }}</th>
-          <th style="min-width: 150px" class="text-right font-bold text-[#bca028]">{{ columnaGananciaTitulo }}</th>
+          <th style="min-width: 145px" class="text-center">N° Orden</th>
+          <th style="min-width: 135px">Estado / Categoría</th>
+          <th style="min-width: 155px">Modalidad / Tipo Pago</th>
+          <th style="min-width: 150px">Incentivos / Precio Cobrado</th>
+          <th style="min-width: 140px">Comisión / Fórmula %</th>
+          <th style="min-width: 140px" class="text-right">{{ filtroModalidad === 'SOLO_FIJO' ? 'Monto Aportado (S/)' : columnaVentasTitulo }}</th>
+          <th *ngIf="filtroModalidad !== 'SOLO_FIJO'" style="min-width: 150px" class="text-right font-bold text-[#bca028]">{{ columnaGananciaTitulo }}</th>
         </tr>
       </ng-template>
 
@@ -294,43 +325,74 @@
           </td>
 
           <!-- Comisión / Fórmula % -->
-          <td [ngClass]="{'bg-amber-50/30 dark:bg-amber-900/10': rowData.isRoot}">
-            <span *ngIf="rowData.isRoot" class="font-bold text-[#bca028] text-sm">
-              <span *ngIf="rowData.tipoRemuneracion === 'SOLO_FIJO'">Sueldo Fijo</span>
-              <span *ngIf="rowData.tipoRemuneracion === 'HIBRIDO'">
-                S/ {{ (rowData.baseMontoFijo || 0) | number:'1.2-2' }} + Com.
+          <td [ngClass]="{'bg-amber-50/30 dark:bg-amber-900/10': rowData.isRoot && rowData.tipoRemuneracion !== 'SOLO_FIJO'}">
+            <span *ngIf="rowData.isRoot" class="font-bold text-sm">
+              <span *ngIf="rowData.tipoRemuneracion === 'SOLO_FIJO'" class="text-gray-400 dark:text-gray-500 font-normal text-xs">
+                Solo Aporte (Sin comisión)
               </span>
-              <span *ngIf="rowData.tipoRemuneracion === 'SOLO_COMISION' || !rowData.tipoRemuneracion">
+              <span *ngIf="rowData.tipoRemuneracion === 'HIBRIDO'" class="text-[#bca028]">
+                <span *ngIf="rowData.totalComisionPorcentaje > 0">{{ rowData.totalComisionPorcentaje }}%</span>
+                <span *ngIf="rowData.totalComisionPorcentaje == 0">Comisión por servicio</span>
+              </span>
+              <span *ngIf="rowData.tipoRemuneracion === 'SOLO_COMISION' || !rowData.tipoRemuneracion" class="text-[#bca028]">
                 <span *ngIf="rowData.totalComisionPorcentaje > 0">{{ rowData.totalComisionPorcentaje }}%</span>
                 <span *ngIf="rowData.totalComisionMontoFijo > 0" [class.ml-2]="rowData.totalComisionPorcentaje > 0">+ S/ {{ rowData.totalComisionMontoFijo }}</span>
-                <span *ngIf="rowData.totalComisionPorcentaje == 0 && rowData.totalComisionMontoFijo == 0">0%</span>
+                <span *ngIf="rowData.totalComisionPorcentaje == 0 && rowData.totalComisionMontoFijo == 0">Por servicio</span>
               </span>
             </span>
             <span *ngIf="!rowData.isRoot" class="text-gray-500 text-xs">
-              <span *ngIf="rowData.tipoPago === 'Sueldo Fijo'">0%</span>
-              <span *ngIf="rowData.tipoPago !== 'Sueldo Fijo'">{{ rowData.porcentajeAplicado | number:'1.0-2' }}%</span>
+              <span *ngIf="rowData.tipoRemuneracion === 'SOLO_FIJO' || rowData.tipoPago === 'Sueldo Fijo'" class="text-gray-400">—</span>
+              <span *ngIf="rowData.tipoRemuneracion !== 'SOLO_FIJO' && rowData.tipoPago !== 'Sueldo Fijo'" class="font-semibold text-[#bca028]">{{ rowData.porcentajeAplicado | number:'1.0-2' }}%</span>
             </span>
           </td>
 
-          <!-- Ventas del Período -->
+          <!-- Ventas del Período / Monto Aportado -->
           <td class="text-right">
-            <span *ngIf="rowData.isRoot" class="font-bold text-gray-800 dark:text-gray-200">
-              S/ {{ rowData.ventasHoy | number:'1.2-2' }}
+            <div *ngIf="rowData.isRoot" class="flex flex-col items-end">
+              <span class="font-bold text-gray-800 dark:text-gray-100 text-base">
+                S/ {{ (rowData.ventasHoy || 0) | number:'1.2-2' }}
+              </span>
+              <span *ngIf="rowData.tipoRemuneracion === 'SOLO_FIJO'" class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                Monto aportado al salón
+              </span>
+            </div>
+            <span *ngIf="!rowData.isRoot && rowData.tipoRemuneracion === 'SOLO_FIJO'" class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+              S/ {{ (rowData.precioCobrado || 0) | number:'1.2-2' }}
             </span>
           </td>
 
-          <!-- Ganancia del Período -->
-          <td class="text-right" [ngClass]="{'bg-[#fefce8] dark:bg-[#bca028]/10': rowData.isRoot}">
-            <span class="font-bold text-[#bca028]" [ngClass]="{'text-lg': rowData.isRoot}">
-              S/ {{ rowData.comisionesGanadasHoy | number:'1.2-2' }}
-            </span>
+          <!-- Comisión Ganada del Período (Solo visible cuando NO se filtra por SOLO_FIJO, y para filas SOLO_FIJO no muestra comisión) -->
+          <td *ngIf="filtroModalidad !== 'SOLO_FIJO'" class="text-right" [ngClass]="{'bg-[#fefce8] dark:bg-[#bca028]/10': rowData.isRoot && rowData.tipoRemuneracion !== 'SOLO_FIJO'}">
+            <!-- Fila Principal (Especialista) -->
+            <div *ngIf="rowData.isRoot" class="flex flex-col items-end">
+              <!-- Si es SOLO_COMISION o HIBRIDO: muestra su ganancia por porcentaje -->
+              <ng-container *ngIf="rowData.tipoRemuneracion !== 'SOLO_FIJO'">
+                <span class="font-bold text-[#bca028] text-lg">
+                  S/ {{ (rowData.comisionesGanadasHoy || 0) | number:'1.2-2' }}
+                </span>
+              </ng-container>
+              <!-- Si es SOLO_FIJO visto en la pestaña Todos: no muestra comisión, solo indica que es aporte -->
+              <ng-container *ngIf="rowData.tipoRemuneracion === 'SOLO_FIJO'">
+                <span class="text-gray-400 dark:text-gray-500 font-normal text-sm">—</span>
+              </ng-container>
+            </div>
+
+            <!-- Fila Hija (Servicio realizado) -->
+            <div *ngIf="!rowData.isRoot">
+              <span *ngIf="rowData.tipoRemuneracion !== 'SOLO_FIJO'" class="font-bold text-[#bca028]">
+                S/ {{ (rowData.comisionesGanadasHoy || 0) | number:'1.2-2' }}
+              </span>
+              <span *ngIf="rowData.tipoRemuneracion === 'SOLO_FIJO'" class="text-gray-400 dark:text-gray-500 font-normal">
+                —
+              </span>
+            </div>
           </td>
         </tr>
       </ng-template>
       
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="8" class="text-center p-8 text-gray-500">
+          <td [attr.colspan]="filtroModalidad === 'SOLO_FIJO' ? 7 : 8" class="text-center p-8 text-gray-500">
             No se encontraron especialistas o ventas registradas para el período seleccionado.
           </td>
         </tr>

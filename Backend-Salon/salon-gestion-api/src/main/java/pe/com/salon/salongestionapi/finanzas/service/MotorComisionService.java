@@ -77,6 +77,14 @@ public class MotorComisionService {
 
         boolean esProducto = (servicio == null);
 
+        // 0. Validar si el Empleado es estrictamente de Sueldo Fijo (no comisiona ni por servicios ni por productos)
+        if (empleadoId != null) {
+            pe.com.salon.salongestionapi.rrhh.entity.Empleado emp = empleadoRepository.findById(empleadoId).orElse(null);
+            if (emp != null && "SOLO_FIJO".equalsIgnoreCase(emp.getTipoRemuneracionEfectivo())) {
+                return BigDecimal.ZERO;
+            }
+        }
+
         // 1. Calcular la base neta descontando costo de material (GAP 5)
         BigDecimal baseNeta = calcularBaseNeta(servicio, montoDetalle);
 

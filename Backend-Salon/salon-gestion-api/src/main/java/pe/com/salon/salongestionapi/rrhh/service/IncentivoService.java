@@ -20,6 +20,7 @@ public interface IncentivoService {
     List<MonitorComisionResponse> getMonitorComisiones();
     List<MonitorComisionResponse> getMonitorComisiones(LocalDate fechaInicio, LocalDate fechaFin);
     MonitorComisionPageResponse getMonitorComisionesPaginado(LocalDate fechaInicio, LocalDate fechaFin, String search, int page, int size);
+    MonitorComisionPageResponse getMonitorComisionesPaginado(LocalDate fechaInicio, LocalDate fechaFin, String search, String tipoRemuneracion, int page, int size);
     List<LiquidacionResponse> getLiquidaciones(LocalDate fechaInicio, LocalDate fechaFin);
     LiquidacionResponse calcularLiquidacionEmpleado(Long empleadoId, LocalDate fechaInicio, LocalDate fechaFin);
     List<DetalleLiquidacionResponse> getDetalleLiquidacion(Long empleadoId, LocalDate fechaInicio, LocalDate fechaFin);

@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 
 export interface Incentivo {
   id?: number;
@@ -31,8 +32,14 @@ export interface MonitorComisionPageResponse {
   isLast: boolean;
   totalVentasPeriodo: number;
   totalComisionesPeriodo: number;
+  totalSueldoFijoPeriodo?: number;
+  empleadosConSueldoFijo?: number;
   empleadosConVentas: number;
   totalEmpleados: number;
+  countTodos?: number;
+  countSoloComision?: number;
+  countHibrido?: number;
+  countSoloFijo?: number;
 }
 
 export interface MonitorComision {
@@ -47,6 +54,8 @@ export interface MonitorComision {
   totalComisionMontoFijo: number;
   ventasHoy?: number;
   comisionesGanadasHoy?: number;
+  sueldoFijoPeriodo?: number;
+  gananciaTotalPeriodo?: number;
   tipoRemuneracion?: string;
   detallesServicios?: DetalleServicio[];
 }
@@ -68,7 +77,7 @@ export interface DetalleServicio {
 })
 export class IncentivoService {
 
-  private apiUrl = 'http://localhost:8080/api/v1/incentivos';
+  private apiUrl = `${environment.apiUrl}/v1/incentivos`;
 
   constructor(private http: HttpClient) { }
 
@@ -81,7 +90,8 @@ export class IncentivoService {
     fechaFin?: string, 
     search?: string, 
     page: number = 0, 
-    size: number = 10
+    size: number = 10,
+    tipoRemuneracion?: string
   ): Observable<MonitorComisionPageResponse> {
     let url = `${this.apiUrl}/monitor?page=${page}&size=${size}`;
     if (fechaInicio && fechaFin) {
@@ -89,6 +99,9 @@ export class IncentivoService {
     }
     if (search && search.trim()) {
       url += `&search=${encodeURIComponent(search.trim())}`;
+    }
+    if (tipoRemuneracion && tipoRemuneracion !== 'TODOS') {
+      url += `&tipoRemuneracion=${encodeURIComponent(tipoRemuneracion)}`;
     }
     return this.http.get<MonitorComisionPageResponse>(url);
   }

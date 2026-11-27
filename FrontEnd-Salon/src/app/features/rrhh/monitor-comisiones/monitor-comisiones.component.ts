@@ -36,8 +36,17 @@ export class MonitorComisionesComponent implements OnInit {
   // Resumen métricas del período
   ventasTotalesPeriodo: number = 0;
   comisionesTotalesPeriodo: number = 0;
+  sueldoFijoTotalPeriodo: number = 0;
+  empleadosConSueldoFijo: number = 0;
   empleadosConVentas: number = 0;
   empleadosActivosCount: number = 0;
+
+  // Filtro por modalidad de pago: 'TODOS' | 'SOLO_COMISION' | 'HIBRIDO' | 'SOLO_FIJO'
+  filtroModalidad: 'TODOS' | 'SOLO_COMISION' | 'HIBRIDO' | 'SOLO_FIJO' = 'TODOS';
+  countTodos: number = 0;
+  countSoloComision: number = 0;
+  countHibrido: number = 0;
+  countSoloFijo: number = 0;
 
   private cd = inject(ChangeDetectorRef);
 
@@ -192,11 +201,17 @@ export class MonitorComisionesComponent implements OnInit {
   }
 
   get columnaGananciaTitulo(): string {
-    if (this.modoFiltro === 'hoy') return 'Ganancia Hoy (S/)';
-    if (this.modoFiltro === 'semana') return 'Ganancia Semana (S/)';
-    if (this.modoFiltro === 'mes') return 'Ganancia del Mes (S/)';
-    if (this.modoFiltro === 'dia') return 'Ganancia del Día (S/)';
-    return 'Ganancia Período (S/)';
+    if (this.modoFiltro === 'hoy') return 'Comisión Hoy (S/)';
+    if (this.modoFiltro === 'semana') return 'Comisión Semana (S/)';
+    if (this.modoFiltro === 'mes') return 'Comisión del Mes (S/)';
+    if (this.modoFiltro === 'dia') return 'Comisión del Día (S/)';
+    return 'Comisión Período (S/)';
+  }
+
+  setFiltroModalidad(modalidad: 'TODOS' | 'SOLO_COMISION' | 'HIBRIDO' | 'SOLO_FIJO'): void {
+    this.filtroModalidad = modalidad;
+    this.page = 0;
+    this.loadMonitor(0, this.pageSize);
   }
 
   loadMonitor(page: number = this.page, size: number = this.pageSize): void {
@@ -208,15 +223,22 @@ export class MonitorComisionesComponent implements OnInit {
       this.fechaFinStr, 
       this.searchTerm, 
       this.page, 
-      this.pageSize
+      this.pageSize,
+      this.filtroModalidad
     ).subscribe({
       next: (data) => {
         this.nodes = this.transformToTreeNodes(data.content || []);
         this.totalRecords = data.totalElements || 0;
         this.ventasTotalesPeriodo = data.totalVentasPeriodo || 0;
         this.comisionesTotalesPeriodo = data.totalComisionesPeriodo || 0;
+        this.sueldoFijoTotalPeriodo = data.totalSueldoFijoPeriodo || 0;
+        this.empleadosConSueldoFijo = data.empleadosConSueldoFijo || 0;
         this.empleadosConVentas = data.empleadosConVentas || 0;
         this.empleadosActivosCount = data.totalEmpleados || 0;
+        this.countTodos = data.countTodos ?? (data.totalEmpleados || 0);
+        this.countSoloComision = data.countSoloComision ?? 0;
+        this.countHibrido = data.countHibrido ?? 0;
+        this.countSoloFijo = data.countSoloFijo ?? 0;
         this.loading = false;
         this.cd.markForCheck();
       },
@@ -278,16 +300,18 @@ export class MonitorComisionesComponent implements OnInit {
 
   transformToTreeNodes(monitores: MonitorComision[]): TreeNode[] {
     return monitores.map(monitor => {
+      const esSoloFijo = monitor.tipoRemuneracion === 'SOLO_FIJO';
       const children = monitor.detallesServicios ? monitor.detallesServicios.map(detalle => ({
         data: {
           ticketId: detalle.ticketId,
           nombre: detalle.servicioNombre,
           categoriaNombre: detalle.categoriaNombre,
           especialidadAplicada: detalle.especialidadAplicada,
-          tipoPago: detalle.tipoPago,
+          tipoPago: esSoloFijo ? 'Sueldo Fijo' : detalle.tipoPago,
+          tipoRemuneracion: monitor.tipoRemuneracion,
           precioCobrado: detalle.precioCobrado,
-          porcentajeAplicado: detalle.porcentajeAplicado,
-          comisionesGanadasHoy: detalle.comisionGanada,
+          porcentajeAplicado: esSoloFijo ? 0 : detalle.porcentajeAplicado,
+          comisionesGanadasHoy: esSoloFijo ? 0 : detalle.comisionGanada,
           fechaHora: detalle.fechaHora,
           isRoot: false
         }
@@ -306,6 +330,8 @@ export class MonitorComisionesComponent implements OnInit {
           totalComisionMontoFijo: monitor.totalComisionMontoFijo,
           ventasHoy: monitor.ventasHoy,
           comisionesGanadasHoy: monitor.comisionesGanadasHoy,
+          sueldoFijoPeriodo: monitor.sueldoFijoPeriodo || 0,
+          gananciaTotalPeriodo: monitor.gananciaTotalPeriodo || 0,
           isRoot: true
         },
         children: children,

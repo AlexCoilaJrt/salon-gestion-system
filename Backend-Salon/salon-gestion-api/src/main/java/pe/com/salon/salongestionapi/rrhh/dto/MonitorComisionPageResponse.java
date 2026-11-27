@@ -23,7 +23,15 @@ public class MonitorComisionPageResponse {
     // Resumen métricas globales del período (KPIs)
     private BigDecimal totalVentasPeriodo;
     private BigDecimal totalComisionesPeriodo;
+    private BigDecimal totalSueldoFijoPeriodo;
+    private long empleadosConSueldoFijo;
     private long empleadosConVentas;
     private long totalEmpleados;
+
+    // Contadores por modalidad de remuneración (sobre el período/búsqueda actual)
+    private long countTodos;
+    private long countSoloComision;
+    private long countHibrido;
+    private long countSoloFijo;
 }
 

@@ -20,12 +20,16 @@ public interface TicketDetalleRepository extends JpaRepository<TicketDetalle, Lo
      */
     @Query("SELECT td FROM TicketDetalle td " +
            "JOIN FETCH td.ticket t " +
+           "LEFT JOIN FETCH td.servicio s " +
+           "LEFT JOIN FETCH s.categoria " +
+           "LEFT JOIN FETCH s.especialidadRequerida " +
+           "LEFT JOIN FETCH td.producto p " +
            "WHERE td.empleado.id = :empleadoId " +
            "AND t.activo = true " +
            "AND (t.metodoPago IS NULL OR t.metodoPago <> pe.com.salon.salongestionapi.operaciones.entity.MetodoPago.POR_DEFINIR) " +
            "AND t.fechaEmision >= :fechaInicio " +
            "AND t.fechaEmision <= :fechaFin " +
-           "ORDER BY t.fechaEmision")
+           "ORDER BY t.fechaEmision DESC")
     List<TicketDetalle> findByEmpleadoAndFechaRango(
             @Param("empleadoId") Long empleadoId, 
             @Param("fechaInicio") LocalDateTime fechaInicio, 

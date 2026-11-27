@@ -19,6 +19,8 @@ public class MonitorComisionResponse {
     
     private BigDecimal ventasHoy;
     private BigDecimal comisionesGanadasHoy;
+    private BigDecimal sueldoFijoPeriodo;
+    private BigDecimal gananciaTotalPeriodo;
     private String tipoRemuneracion;
     
     private List<DetalleServicio> detallesServicios;

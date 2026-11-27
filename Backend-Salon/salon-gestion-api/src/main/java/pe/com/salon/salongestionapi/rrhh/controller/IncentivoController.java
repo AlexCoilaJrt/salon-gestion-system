@@ -34,9 +34,10 @@ public class IncentivoController {
             @RequestParam(value = "fechaInicio", required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate fechaInicio,
             @RequestParam(value = "fechaFin", required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate fechaFin,
             @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "tipoRemuneracion", required = false) String tipoRemuneracion,
             @RequestParam(value = "page", defaultValue = "0") int page,
             @RequestParam(value = "size", defaultValue = "10") int size) {
-        return ResponseEntity.ok(incentivoService.getMonitorComisionesPaginado(fechaInicio, fechaFin, search, page, size));
+        return ResponseEntity.ok(incentivoService.getMonitorComisionesPaginado(fechaInicio, fechaFin, search, tipoRemuneracion, page, size));
     }
 
     @GetMapping("/liquidaciones")

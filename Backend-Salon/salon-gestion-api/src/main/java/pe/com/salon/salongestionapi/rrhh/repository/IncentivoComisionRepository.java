@@ -12,4 +12,9 @@ public interface IncentivoComisionRepository extends JpaRepository<IncentivoComi
     
     @Query("SELECT i FROM IncentivoComision i WHERE i.estado = true AND :fecha BETWEEN i.fechaInicio AND i.fechaFin")
     List<IncentivoComision> findActiveIncentivos(@Param("fecha") LocalDateTime fecha);
+
+    @Query("SELECT i FROM IncentivoComision i WHERE i.estado = true AND i.fechaInicio <= :finRango AND i.fechaFin >= :inicioRango")
+    List<IncentivoComision> findActiveIncentivosEnRango(
+            @Param("inicioRango") LocalDateTime inicioRango,
+            @Param("finRango") LocalDateTime finRango);
 }
