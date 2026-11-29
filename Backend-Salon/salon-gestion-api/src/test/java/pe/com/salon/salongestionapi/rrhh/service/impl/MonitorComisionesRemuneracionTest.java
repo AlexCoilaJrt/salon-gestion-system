@@ -24,7 +24,7 @@ import pe.com.salon.salongestionapi.rrhh.repository.ComisionRepository;
 import pe.com.salon.salongestionapi.rrhh.repository.EmpleadoRepository;
 import pe.com.salon.salongestionapi.rrhh.repository.EspecialidadRepository;
 import pe.com.salon.salongestionapi.rrhh.repository.IncentivoComisionRepository;
-import pe.com.salon.salongestionapi.shared.repository.ConfiguracionSistemaRepository;
+import pe.com.salon.salongestionapi.shared.repository.ConfiguracionRepository;
 import pe.com.salon.salongestionapi.shared.service.ConfiguracionService;
 
 import java.lang.reflect.Proxy;
@@ -158,7 +158,7 @@ public class MonitorComisionesRemuneracionTest {
         TramoComisionRepository tramoComisionRepository = stubRepo(TramoComisionRepository.class, (m, args) -> Optional.empty());
         DiaEspecialRepository diaEspecialRepository = stubRepo(DiaEspecialRepository.class, (m, args) -> Optional.empty());
         EspecialidadRepository especialidadRepository = stubRepo(EspecialidadRepository.class, (m, args) -> Optional.of(espEstilista));
-        ConfiguracionSistemaRepository configRepo = stubRepo(ConfiguracionSistemaRepository.class, (m, args) -> Optional.empty());
+        ConfiguracionRepository configRepo = stubRepo(ConfiguracionRepository.class, (m, args) -> Optional.empty());
         ConfiguracionService configuracionService = new ConfiguracionService(configRepo) {
             @Override
             public BigDecimal getBigDecimal(String clave) {

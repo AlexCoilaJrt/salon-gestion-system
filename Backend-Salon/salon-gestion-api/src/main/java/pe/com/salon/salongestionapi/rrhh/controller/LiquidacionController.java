@@ -24,6 +24,13 @@ public class LiquidacionController {
         return new ResponseEntity<>(liquidacionService.crearLiquidacion(request), HttpStatus.CREATED);
     }
 
+    @PostMapping("/precalcular")
+    public ResponseEntity<List<LiquidacionResponse>> precalcularPeriodo(
+            @RequestParam("fechaInicio") @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate fechaInicio,
+            @RequestParam("fechaFin") @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate fechaFin) {
+        return ResponseEntity.ok(liquidacionService.precalcularPeriodo(fechaInicio, fechaFin));
+    }
+
     @GetMapping
     public ResponseEntity<List<LiquidacionResponse>> obtenerTodas() {
         return ResponseEntity.ok(liquidacionService.obtenerTodas());

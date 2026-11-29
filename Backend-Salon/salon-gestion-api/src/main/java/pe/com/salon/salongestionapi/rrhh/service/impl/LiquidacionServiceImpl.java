@@ -78,6 +78,28 @@ public class LiquidacionServiceImpl implements LiquidacionService {
 
     @Override
     @Transactional
+    public List<LiquidacionResponse> precalcularPeriodo(java.time.LocalDate fechaInicio, java.time.LocalDate fechaFin) {
+        List<LiquidacionResponse> calculadas = incentivoService.getLiquidaciones(fechaInicio, fechaFin);
+        List<LiquidacionResponse> resultado = new java.util.ArrayList<>();
+        for (LiquidacionResponse item : calculadas) {
+            LiquidacionRequest req = new LiquidacionRequest();
+            req.setEmpleadoId(item.getEmpleadoId());
+            req.setFechaInicio(fechaInicio);
+            req.setFechaFin(fechaFin);
+            req.setTotalVentas(item.getTotalVentas() != null ? item.getTotalVentas() : BigDecimal.ZERO);
+            req.setTotalComision(item.getTotalComision() != null ? item.getTotalComision() : BigDecimal.ZERO);
+            req.setSueldoFijoProporcional(item.getSueldoFijoProporcional() != null ? item.getSueldoFijoProporcional() : BigDecimal.ZERO);
+            req.setDescuentos(item.getDescuentosAdelantos() != null ? item.getDescuentosAdelantos() : BigDecimal.ZERO);
+            req.setTotalAPagar(item.getTotalPagar() != null ? item.getTotalPagar() : BigDecimal.ZERO);
+            req.setEstado(EstadoLiquidacion.PENDIENTE);
+            req.setDiasAsistidos(item.getDiasAsistidos() != null ? item.getDiasAsistidos() : 0);
+            resultado.add(crearLiquidacion(req));
+        }
+        return resultado;
+    }
+
+    @Override
+    @Transactional
     public List<LiquidacionResponse> obtenerPorEmpleado(Long empleadoId) {
         return liquidacionRepository.findByEmpleadoId(empleadoId).stream()
                 .map(this::recalcularSiPendiente)
@@ -86,10 +108,13 @@ public class LiquidacionServiceImpl implements LiquidacionService {
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public List<LiquidacionResponse> obtenerTodas() {
+        // Carga instantánea de registros guardados (sin recalcular meses históricos en cada apertura).
+        // El recálculo explícito del período se hace con POST /precalcular.
         return liquidacionRepository.findAll().stream()
-                .map(this::recalcularSiPendiente)
+                .sorted(java.util.Comparator.comparing(Liquidacion::getFechaInicio, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder()))
+                        .thenComparing(Liquidacion::getId, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())))
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }

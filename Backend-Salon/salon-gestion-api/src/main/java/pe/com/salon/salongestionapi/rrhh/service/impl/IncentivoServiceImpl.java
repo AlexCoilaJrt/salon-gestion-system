@@ -503,12 +503,10 @@ public class IncentivoServiceImpl implements IncentivoService {
             response.setTotalComisionPorcentaje(porcEfectivo);
         }
 
-        // Calcular sueldo fijo proporcional del periodo (solo para SOLO_FIJO e HIBRIDO)
-        // Sueldo proporcional con la misma formula que Liquidaciones: sueldo / 30 x dias
+        // Respetar el sueldo fijo íntegro asignado (sin dividir entre 30 días)
         BigDecimal montoFijoPeriodo = BigDecimal.ZERO;
         if ("SOLO_FIJO".equalsIgnoreCase(tipoRem) || "HIBRIDO".equalsIgnoreCase(tipoRem)) {
-            montoFijoPeriodo = calcularSueldoProporcional(
-                    baseMonto, inicioRango.toLocalDate(), fFin, empleado.getFechaIngreso());
+            montoFijoPeriodo = baseMonto != null ? baseMonto : BigDecimal.ZERO;
         }
 
         if ("SOLO_FIJO".equalsIgnoreCase(tipoRem)) {
@@ -536,7 +534,7 @@ public class IncentivoServiceImpl implements IncentivoService {
 
         LocalDateTime inicioPeriodo = fechaInicio.atStartOfDay();
         LocalDateTime finPeriodo = fechaFin.atTime(23, 59, 59);
-        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivos(LocalDateTime.now());
+        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivosEnRango(inicioPeriodo, finPeriodo);
 
         for (Empleado empleado : empleadosActivos) {
             liquidaciones.add(
@@ -552,38 +550,10 @@ public class IncentivoServiceImpl implements IncentivoService {
             LocalDate fechaInicio, LocalDate fechaFin) {
         Empleado empleado = empleadoRepository.findById(empleadoId)
                 .orElseThrow(() -> new RuntimeException("Empleado no encontrado con id: " + empleadoId));
-        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivos(LocalDateTime.now());
-        return calcularLiquidacion(empleado, fechaInicio, fechaFin, fechaInicio.atStartOfDay(),
-                fechaFin.atTime(23, 59, 59), incentivosActivos);
-    }
-
-    /**
-     * Sueldo fijo proporcional segun la practica laboral peruana: todos los meses valen 30 dias.
-     * Sueldo proporcional = (sueldo mensual / 30) x dias del periodo.
-     * Un mes calendario completo paga el sueldo integro (aunque tenga 28, 29 o 31 dias).
-     * Si el empleado ingreso dentro del periodo, solo cuenta desde su fecha de ingreso.
-     */
-    private BigDecimal calcularSueldoProporcional(BigDecimal sueldoMensual, LocalDate inicio, LocalDate fin,
-            LocalDate fechaIngreso) {
-        if (sueldoMensual == null || sueldoMensual.compareTo(BigDecimal.ZERO) <= 0) {
-            return BigDecimal.ZERO;
-        }
-        LocalDate desde = (fechaIngreso != null && fechaIngreso.isAfter(inicio)) ? fechaIngreso : inicio;
-        if (desde.isAfter(fin)) {
-            return BigDecimal.ZERO;
-        }
-        long diasComerciales = 0;
-        LocalDate cursor = desde;
-        while (!cursor.isAfter(fin)) {
-            LocalDate finMes = cursor.withDayOfMonth(cursor.lengthOfMonth());
-            LocalDate tramoFin = finMes.isBefore(fin) ? finMes : fin;
-            long dias = java.time.temporal.ChronoUnit.DAYS.between(cursor, tramoFin) + 1;
-            boolean mesCompleto = cursor.getDayOfMonth() == 1 && tramoFin.equals(finMes);
-            diasComerciales += mesCompleto ? 30 : Math.min(dias, 30);
-            cursor = tramoFin.plusDays(1);
-        }
-        return sueldoMensual.multiply(new BigDecimal(diasComerciales))
-                .divide(new BigDecimal(30), 2, java.math.RoundingMode.HALF_UP);
+        LocalDateTime inicioPeriodo = fechaInicio.atStartOfDay();
+        LocalDateTime finPeriodo = fechaFin.atTime(23, 59, 59);
+        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivosEnRango(inicioPeriodo, finPeriodo);
+        return calcularLiquidacion(empleado, fechaInicio, fechaFin, inicioPeriodo, finPeriodo, incentivosActivos);
     }
 
     private pe.com.salon.salongestionapi.rrhh.dto.LiquidacionResponse calcularLiquidacion(Empleado empleado,
@@ -594,19 +564,18 @@ public class IncentivoServiceImpl implements IncentivoService {
         response.setEmpleadoId(empleado.getId());
         response.setEmpleadoNombreCompleto(empleado.getNombres() + " " + empleado.getApellidos());
 
-        // 1. Calcular Sueldo Fijo Proporcional
+        // 1. Sueldo Fijo íntegro asignado (sin prorrateo ni división por días)
         String tipoRem = empleado.getTipoRemuneracionEfectivo();
         BigDecimal sueldoFijo = "SOLO_COMISION".equalsIgnoreCase(tipoRem)
                 ? BigDecimal.ZERO : empleado.getSueldoFijoEfectivo();
 
         LocalDate fechaIngreso = empleado.getFechaIngreso();
-        BigDecimal sueldoFijoProporcional = calcularSueldoProporcional(sueldoFijo, fechaInicio, fechaFin, fechaIngreso);
         LocalDate desde = (fechaIngreso != null && fechaIngreso.isAfter(fechaInicio)) ? fechaIngreso : fechaInicio;
         long diasTrabajados = desde.isAfter(fechaFin) ? 0
                 : java.time.temporal.ChronoUnit.DAYS.between(desde, fechaFin) + 1;
 
         response.setDiasAsistidos((int) diasTrabajados);
-        response.setSueldoFijoProporcional(sueldoFijoProporcional);
+        response.setSueldoFijoProporcional(sueldoFijo != null ? sueldoFijo : BigDecimal.ZERO);
 
         // 2. Ventas en el periodo
         BigDecimal ventas = ticketDetalleRepository.sumVentasEmpleadoEnPeriodo(empleado.getId(), inicioPeriodo,
@@ -640,9 +609,10 @@ public class IncentivoServiceImpl implements IncentivoService {
     @Transactional(readOnly = true)
     public List<DetalleLiquidacionResponse> getDetalleLiquidacion(Long empleadoId, LocalDate fechaInicio,
             LocalDate fechaFin) {
-        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivos(LocalDateTime.now());
-        return calcularLineasLiquidacion(empleadoId, fechaInicio.atStartOfDay(), fechaFin.atTime(23, 59, 59),
-                incentivosActivos);
+        LocalDateTime inicioPeriodo = fechaInicio.atStartOfDay();
+        LocalDateTime finPeriodo = fechaFin.atTime(23, 59, 59);
+        List<IncentivoComision> incentivosActivos = incentivoRepository.findActiveIncentivosEnRango(inicioPeriodo, finPeriodo);
+        return calcularLineasLiquidacion(empleadoId, inicioPeriodo, finPeriodo, incentivosActivos);
     }
 
     /**
@@ -676,7 +646,7 @@ public class IncentivoServiceImpl implements IncentivoService {
 
             LocalDate fechaServicio = (detalle.getTicket() != null && detalle.getTicket().getFechaEmision() != null)
                     ? detalle.getTicket().getFechaEmision().toLocalDate()
-                    : LocalDate.now();
+                    : LocalDate.now(ZONE_PERU);
             BigDecimal comisionVenta = motorComisionService.calcularComision(
                     detalle.getServicio(),
                     empleadoId,
@@ -713,6 +683,9 @@ public class IncentivoServiceImpl implements IncentivoService {
             // Comision congelada al cobrar: tiene prioridad sobre las reglas vigentes
             if (detalle.getComisionMonto() != null) {
                 gananciaLinea = detalle.getComisionMonto();
+            }
+            if (detalle.getEmpleado() != null && "SOLO_FIJO".equalsIgnoreCase(detalle.getEmpleado().getTipoRemuneracionEfectivo())) {
+                gananciaLinea = BigDecimal.ZERO;
             }
             linea.setComision(gananciaLinea);
             lineas.add(linea);

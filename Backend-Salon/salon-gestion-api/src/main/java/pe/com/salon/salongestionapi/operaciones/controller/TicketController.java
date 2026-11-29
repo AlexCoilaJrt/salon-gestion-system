@@ -38,6 +38,19 @@ public class TicketController {
         return ResponseEntity.ok(ticketService.obtenerTodosTickets());
     }
 
+    @GetMapping("/facturacion")
+    public ResponseEntity<pe.com.salon.salongestionapi.operaciones.dto.FacturacionPageResponse> obtenerFacturacionPaginada(
+            @RequestParam(value = "fechaInicio", required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate fechaInicio,
+            @RequestParam(value = "fechaFin", required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate fechaFin,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "estado", required = false) String estado,
+            @RequestParam(value = "metodoPago", required = false) String metodoPago,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "10") int size) {
+        return ResponseEntity.ok(ticketService.obtenerFacturacionPaginada(
+                fechaInicio, fechaFin, search, estado, metodoPago, page, size));
+    }
+
     @PutMapping("/{id}/anular")
     public ResponseEntity<TicketResponse> anularTicket(@PathVariable Long id) {
         return ResponseEntity.ok(ticketService.anularTicket(id));

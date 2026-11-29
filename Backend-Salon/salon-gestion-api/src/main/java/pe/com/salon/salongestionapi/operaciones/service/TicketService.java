@@ -49,6 +49,7 @@ public class TicketService {
     private final pe.com.salon.salongestionapi.rrhh.service.EmpleadoService empleadoService;
     private final FidelizacionService fidelizacionService;
     private final pe.com.salon.salongestionapi.finanzas.service.ComisionTicketService comisionTicketService;
+    private final jakarta.persistence.EntityManager entityManager;
 
     // Puntos que se otorgan por cada sol gastado (GAP 6: Fidelización)
     private static final int PUNTOS_POR_SOL = 1;
@@ -265,6 +266,162 @@ public class TicketService {
         return ticketRepository.findAllByOrderByFechaEmisionDesc().stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public pe.com.salon.salongestionapi.operaciones.dto.FacturacionPageResponse obtenerFacturacionPaginada(
+            LocalDate fechaInicio,
+            LocalDate fechaFin,
+            String search,
+            String estado,
+            String metodoPago,
+            int page,
+            int size) {
+
+        org.springframework.data.jpa.domain.Specification<Ticket> spec = (root, query, cb) -> {
+            java.util.List<jakarta.persistence.criteria.Predicate> predicates = new java.util.ArrayList<>();
+
+            // Excluir SIEMPRE órdenes en espera / pendientes de cobro (solo comprobantes facturados o anulados)
+            predicates.add(cb.or(
+                    cb.isNull(root.get("estado")),
+                    cb.notEqual(root.get("estado"), pe.com.salon.salongestionapi.operaciones.entity.EstadoTicket.PENDIENTE_PAGO)
+            ));
+            predicates.add(cb.or(
+                    cb.isNull(root.get("metodoPago")),
+                    cb.notEqual(root.get("metodoPago"), pe.com.salon.salongestionapi.operaciones.entity.MetodoPago.POR_DEFINIR)
+            ));
+
+            if (fechaInicio != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("fechaEmision"), fechaInicio.atStartOfDay()));
+            }
+            if (fechaFin != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("fechaEmision"), fechaFin.atTime(23, 59, 59)));
+            }
+
+            if (estado != null && !estado.isBlank() && !"TODOS".equalsIgnoreCase(estado)) {
+                if ("EMITIDO".equalsIgnoreCase(estado) || "PAGADO".equalsIgnoreCase(estado)) {
+                    predicates.add(cb.isTrue(root.get("activo")));
+                } else if ("ANULADO".equalsIgnoreCase(estado)) {
+                    predicates.add(cb.isFalse(root.get("activo")));
+                }
+            }
+
+            if (metodoPago != null && !metodoPago.isBlank() && !"TODOS".equalsIgnoreCase(metodoPago)) {
+                try {
+                    pe.com.salon.salongestionapi.operaciones.entity.MetodoPago mp =
+                            pe.com.salon.salongestionapi.operaciones.entity.MetodoPago.valueOf(metodoPago.trim().toUpperCase());
+                    predicates.add(cb.equal(root.get("metodoPago"), mp));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+
+            if (search != null && !search.isBlank()) {
+                String q = search.trim().toLowerCase();
+                String qNum = q.replaceAll("(?i)ticket|orden|#|,", "").trim();
+                String pattern = "%" + q + "%";
+
+                java.util.List<jakarta.persistence.criteria.Predicate> orPreds = new java.util.ArrayList<>();
+                try {
+                    if (!qNum.isEmpty()) {
+                        Long idSearch = Long.parseLong(qNum);
+                        orPreds.add(cb.equal(root.get("id"), idSearch));
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+
+                orPreds.add(cb.like(cb.lower(cb.coalesce(root.get("nombreClienteNoRegistrado"), "")), pattern));
+
+                jakarta.persistence.criteria.Join<Object, Object> clienteJoin =
+                        root.join("cliente", jakarta.persistence.criteria.JoinType.LEFT);
+                orPreds.add(cb.like(cb.lower(cb.concat(
+                        cb.concat(cb.coalesce(clienteJoin.get("nombres"), ""), " "),
+                        cb.coalesce(clienteJoin.get("apellidos"), ""))), pattern));
+
+                // Subquery por nombre/apellido del especialista que atendió algún detalle del ticket
+                jakarta.persistence.criteria.Subquery<Long> subEmp = query.subquery(Long.class);
+                jakarta.persistence.criteria.Root<TicketDetalle> detRoot = subEmp.from(TicketDetalle.class);
+                jakarta.persistence.criteria.Join<Object, Object> empJoin =
+                        detRoot.join("empleado", jakarta.persistence.criteria.JoinType.INNER);
+                subEmp.select(cb.literal(1L)).where(
+                        cb.equal(detRoot.get("ticket"), root),
+                        cb.like(cb.lower(cb.concat(
+                                cb.concat(cb.coalesce(empJoin.get("nombres"), ""), " "),
+                                cb.coalesce(empJoin.get("apellidos"), ""))), pattern)
+                );
+                orPreds.add(cb.exists(subEmp));
+
+                predicates.add(cb.or(orPreds.toArray(new jakarta.persistence.criteria.Predicate[0])));
+            }
+
+            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+
+        int safePage = Math.max(0, page);
+        int safeSize = (size > 0 && size <= 100) ? size : 10;
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
+                safePage,
+                safeSize,
+                org.springframework.data.domain.Sort.by(
+                        org.springframework.data.domain.Sort.Order.desc("fechaEmision"),
+                        org.springframework.data.domain.Sort.Order.desc("id")
+                )
+        );
+
+        org.springframework.data.domain.Page<Ticket> pageResult = ticketRepository.findAll(spec, pageable);
+        List<TicketResponse> content = pageResult.getContent().stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+
+        // Calcular KPIs agregados en 1 sola consulta SQL con los mismos filtros
+        jakarta.persistence.criteria.CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        jakarta.persistence.criteria.CriteriaQuery<Object[]> kpiQuery = cb.createQuery(Object[].class);
+        jakarta.persistence.criteria.Root<Ticket> kpiRoot = kpiQuery.from(Ticket.class);
+        jakarta.persistence.criteria.Predicate wherePred = spec.toPredicate(kpiRoot, kpiQuery, cb);
+
+        jakarta.persistence.criteria.Expression<BigDecimal> sumEmitido = cb.sum(
+                cb.<BigDecimal>selectCase()
+                        .when(cb.isTrue(kpiRoot.get("activo")), kpiRoot.get("total"))
+                        .otherwise(BigDecimal.ZERO)
+        );
+        jakarta.persistence.criteria.Expression<BigDecimal> sumAnulado = cb.sum(
+                cb.<BigDecimal>selectCase()
+                        .when(cb.isFalse(kpiRoot.get("activo")), kpiRoot.get("total"))
+                        .otherwise(BigDecimal.ZERO)
+        );
+        jakarta.persistence.criteria.Expression<Long> countEmitido = cb.sum(
+                cb.<Long>selectCase()
+                        .when(cb.isTrue(kpiRoot.get("activo")), 1L)
+                        .otherwise(0L)
+        );
+        jakarta.persistence.criteria.Expression<Long> countAnulado = cb.sum(
+                cb.<Long>selectCase()
+                        .when(cb.isFalse(kpiRoot.get("activo")), 1L)
+                        .otherwise(0L)
+        );
+
+        kpiQuery.multiselect(sumEmitido, sumAnulado, countEmitido, countAnulado);
+        if (wherePred != null) {
+            kpiQuery.where(wherePred);
+        }
+        Object[] kpiRow = entityManager.createQuery(kpiQuery).getSingleResult();
+
+        BigDecimal totalFacturado = (kpiRow != null && kpiRow[0] != null) ? (BigDecimal) kpiRow[0] : BigDecimal.ZERO;
+        BigDecimal totalAnulado = (kpiRow != null && kpiRow[1] != null) ? (BigDecimal) kpiRow[1] : BigDecimal.ZERO;
+        long cantidadEmitidos = (kpiRow != null && kpiRow[2] != null) ? ((Number) kpiRow[2]).longValue() : 0L;
+        long cantidadAnulados = (kpiRow != null && kpiRow[3] != null) ? ((Number) kpiRow[3]).longValue() : 0L;
+
+        return pe.com.salon.salongestionapi.operaciones.dto.FacturacionPageResponse.builder()
+                .content(content)
+                .pageNumber(pageResult.getNumber())
+                .pageSize(pageResult.getSize())
+                .totalElements(pageResult.getTotalElements())
+                .totalPages(Math.max(1, pageResult.getTotalPages()))
+                .isLast(pageResult.isLast())
+                .totalFacturado(totalFacturado)
+                .totalAnulado(totalAnulado)
+                .cantidadEmitidos(cantidadEmitidos)
+                .cantidadAnulados(cantidadAnulados)
+                .build();
     }
 
     public List<TicketResponse> obtenerTicketsPendientes() {

@@ -1,190 +1,297 @@
 <p-toast></p-toast>
 <p-confirmDialog [style]="{width: '450px'}"></p-confirmDialog>
 
-<div class="h-full flex flex-col print:hidden">
-  <div class="mb-4 flex justify-between items-center">
+<div class="card p-3.5 sm:p-4 bg-white dark:bg-[#1e1e1e] rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 flex flex-col gap-3 print:hidden">
+
+  <!-- CABECERA COMPACTA -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-gray-100 dark:border-gray-800 pb-2.5">
     <div>
-      <h2 class="text-3xl font-bold text-gray-800 dark:text-white">Historial de Facturación</h2>
-      <p class="text-gray-600 dark:text-gray-400 mt-1">Busca, imprime o anula tickets y comprobantes emitidos.</p>
+      <h2 class="text-base sm:text-lg font-bold text-gray-800 dark:text-gray-100 m-0">Historial de Facturación</h2>
+      <p class="text-xs text-gray-500 dark:text-gray-400 m-0">Comprobantes cobrados y anulados (excluye órdenes pendientes de caja).</p>
     </div>
+    <button pButton icon="pi pi-refresh" label="Actualizar" [loading]="loading"
+            class="p-button-outlined p-button-sm shrink-0 !py-1 !px-2.5 !text-xs border-gray-300 dark:border-gray-700 hover:border-[#bca028] text-gray-700 dark:text-gray-200"
+            (click)="cargarFacturacion(page, pageSize)"></button>
   </div>
 
-  <div class="flex-1 bg-white dark:bg-[#1a1d24] rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden flex flex-col">
-    <!-- Toolbar de filtros -->
-    <div class="p-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/20">
-      <div class="flex gap-4">
-        <p-iconField iconPosition="left" class="w-full md:w-96">
-          <p-inputIcon styleClass="pi pi-search"></p-inputIcon>
-          <input pInputText type="text" [(ngModel)]="searchTerm" placeholder="Buscar por cliente o N° Ticket..." (input)="dt.filterGlobal(searchTerm, 'contains')" class="w-full" />
-        </p-iconField>
+  <!-- TARJETAS KPI COMPACTAS -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+    <div class="px-3.5 py-2 bg-gradient-to-br from-emerald-50/50 to-teal-50/20 dark:from-[#152620] dark:to-[#1e1e1e] rounded-lg border border-emerald-200/60 dark:border-emerald-500/20 flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm shrink-0">
+        <i class="pi pi-check-circle"></i>
+      </div>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 leading-tight">Total Facturado (Emitidos)</div>
+        <div class="text-base sm:text-lg font-black text-gray-900 dark:text-white leading-tight">
+          S/ {{ totalFacturado | number:'1.2-2' }}
+          <span class="text-xs font-normal text-gray-400">({{ cantidadEmitidos }})</span>
+        </div>
       </div>
     </div>
 
-    <!-- Tabla -->
-    <div class="flex-1 p-0">
-      <p-table #dt [value]="tickets" [loading]="loading" styleClass="p-datatable-lg" 
-               [paginator]="true" [rows]="10" [rowsPerPageOptions]="[5,10,20,50]" [globalFilterFields]="['id','clienteNombreCompleto']"
-               responsiveLayout="scroll">
-        <ng-template pTemplate="header">
-          <tr>
-            <th>N° Ticket</th>
-            <th>Fecha y Hora</th>
-            <th>Cliente</th>
-            <th>Especialista(s)</th>
-            <th>Método de Pago</th>
-            <th>Estado</th>
-            <th class="text-right">Total</th>
-            <th class="text-center">Acciones</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-ticket>
-          <tr [ngClass]="{'bg-red-50 dark:bg-red-900/10': ticket.activo === false}">
-            <td class="font-bold">#{{ticket.id | number:'3.0-0'}}</td>
-            <td class="text-gray-600 dark:text-gray-400">{{ticket.fechaEmision | date:'dd/MM/yyyy HH:mm'}}</td>
-            <td>
-              <div class="font-medium text-gray-800 dark:text-gray-200">{{ticket.clienteNombreCompleto}}</div>
-            </td>
-            <td>
-              <div class="text-sm text-gray-600 dark:text-gray-400 flex flex-col gap-1">
-                <ng-container *ngIf="getEspecialistas(ticket).length > 0; else noEspecialista">
-                  <div *ngFor="let esp of getEspecialistas(ticket)" class="flex items-center">
-                    <i class="pi pi-user mr-1 text-xs"></i> {{esp}}
-                  </div>
-                </ng-container>
-                <ng-template #noEspecialista>
-                  <span class="text-gray-400">N/A</span>
-                </ng-template>
-              </div>
-            </td>
-            <td>
-              <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100">
-                <i class="pi" [ngClass]="{'pi-money-bill': ticket.metodoPago === 'EFECTIVO', 'pi-mobile': ticket.metodoPago === 'TRANSFERENCIA', 'pi-credit-card': ticket.metodoPago === 'TARJETA'}"></i>
-                {{ticket.metodoPago}}
-              </span>
-            </td>
-            <td>
-              <p-tag [severity]="ticket.activo ? 'success' : 'danger'" [value]="ticket.activo ? 'EMITIDO' : 'ANULADO'"></p-tag>
-            </td>
-            <td class="text-right font-bold text-lg" [ngClass]="ticket.activo ? 'text-gray-800 dark:text-white' : 'text-red-500 line-through'">
-              S/ {{ticket.total | number:'1.2-2'}}
-            </td>
-            <td class="text-center">
-              <div class="flex justify-center gap-2">
-                <button pButton icon="pi pi-eye" class="p-button-rounded p-button-text p-button-info" pTooltip="Ver Detalle" (click)="verDetalle(ticket)"></button>
-                <button pButton icon="pi pi-times" class="p-button-rounded p-button-text p-button-danger" pTooltip="Anular Venta" [disabled]="!ticket.activo" (click)="confirmarAnulacion(ticket)"></button>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td colspan="8" class="text-center p-8 text-gray-500">
-              <i class="pi pi-receipt text-4xl mb-4 block"></i>
-              No se encontraron comprobantes de venta.
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+    <div class="px-3.5 py-2 bg-gradient-to-br from-red-50/50 to-rose-50/20 dark:from-[#29171a] dark:to-[#1e1e1e] rounded-lg border border-red-200/60 dark:border-red-500/20 flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center text-sm shrink-0">
+        <i class="pi pi-ban"></i>
+      </div>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400 leading-tight">Total Anulados</div>
+        <div class="text-base sm:text-lg font-black text-red-600 dark:text-red-400 leading-tight">
+          S/ {{ totalAnulado | number:'1.2-2' }}
+          <span class="text-xs font-normal text-gray-400">({{ cantidadAnulados }})</span>
+        </div>
+      </div>
     </div>
+
+    <div class="px-3.5 py-2 bg-gradient-to-br from-amber-50/50 to-orange-50/20 dark:from-[#2a2415] dark:to-[#1e1e1e] rounded-lg border border-amber-200/50 dark:border-[#bca028]/20 flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-[#bca028]/15 text-[#bca028] flex items-center justify-center text-sm shrink-0">
+        <i class="pi pi-receipt"></i>
+      </div>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-[#bca028] leading-tight">Comprobantes Encontrados</div>
+        <div class="text-base sm:text-lg font-black text-gray-900 dark:text-white leading-tight">{{ totalRecords }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARRA COMPACTA DE FILTROS -->
+  <div class="flex flex-col gap-2 p-2.5 bg-gray-50/70 dark:bg-[#252525]/60 rounded-xl border border-gray-100 dark:border-gray-800">
+    <!-- Línea 1: Período, Buscador y Rango -->
+    <div class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mr-0.5">Período:</span>
+        <button type="button" (click)="setFiltroTodo()"
+                [ngClass]="modoPeriodo === 'todo' ? 'bg-[#bca028] text-white font-bold shadow-sm' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
+                class="px-2.5 py-1 rounded-md text-xs transition-all cursor-pointer whitespace-nowrap">Todo</button>
+        <button type="button" (click)="setFiltroHoy()"
+                [ngClass]="modoPeriodo === 'hoy' ? 'bg-[#bca028] text-white font-bold shadow-sm' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
+                class="px-2.5 py-1 rounded-md text-xs transition-all cursor-pointer whitespace-nowrap">Hoy</button>
+        <button type="button" (click)="setFiltroSemana()"
+                [ngClass]="modoPeriodo === 'semana' ? 'bg-[#bca028] text-white font-bold shadow-sm' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
+                class="px-2.5 py-1 rounded-md text-xs transition-all cursor-pointer whitespace-nowrap">Semana</button>
+        <button type="button" (click)="setFiltroMes()"
+                [ngClass]="modoPeriodo === 'mes' ? 'bg-[#bca028] text-white font-bold shadow-sm' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-[#bca028]'"
+                class="px-2.5 py-1 rounded-md text-xs transition-all cursor-pointer whitespace-nowrap">Mes</button>
+      </div>
+
+      <div class="relative flex-1 min-w-[200px]">
+        <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none text-xs"></i>
+        <input type="text" [(ngModel)]="searchTerm" (ngModelChange)="onSearchChange()"
+               placeholder="Buscar por #Ticket, cliente o especialista..."
+               class="w-full bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-gray-700 rounded-md !pl-8 !pr-7 py-1 text-xs text-gray-800 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:border-[#bca028] transition-colors" />
+        <button *ngIf="searchTerm" (click)="limpiarBusqueda()" type="button"
+                class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xs p-0.5 cursor-pointer"
+                title="Limpiar búsqueda">
+          <i class="pi pi-times text-[10px]"></i>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <p-datepicker [(ngModel)]="rangoFechas" selectionMode="range" [readonlyInput]="true"
+                      (ngModelChange)="onRangoChange($event)" dateFormat="dd/mm/yy" [showIcon]="true" [showClear]="true" appendTo="body"
+                      placeholder="Rango de fechas..." styleClass="p-inputtext-sm text-xs !w-48" inputStyleClass="!text-xs !py-1 !px-2">
+        </p-datepicker>
+      </div>
+    </div>
+
+    <!-- Línea 2: Estado y Método de Pago -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-gray-200/60 dark:border-gray-700/60">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mr-0.5">Estado:</span>
+        <button type="button" (click)="setFiltroEstado('TODOS')"
+                [ngClass]="filtroEstado === 'TODOS' ? 'bg-[#bca028] text-white font-bold border-[#bca028]' : 'bg-white dark:bg-[#1e1e1e] text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700'"
+                class="px-2.5 py-0.5 rounded-md text-xs border transition-all cursor-pointer">Todos</button>
+        <button type="button" (click)="setFiltroEstado('EMITIDO')"
+                [ngClass]="filtroEstado === 'EMITIDO' ? 'bg-emerald-600 text-white font-bold border-emerald-600' : 'bg-white dark:bg-[#1e1e1e] text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60'"
+                class="px-2.5 py-0.5 rounded-md text-xs border transition-all cursor-pointer">Emitidos</button>
+        <button type="button" (click)="setFiltroEstado('ANULADO')"
+                [ngClass]="filtroEstado === 'ANULADO' ? 'bg-red-600 text-white font-bold border-red-600' : 'bg-white dark:bg-[#1e1e1e] text-red-600 dark:text-red-400 border-red-200 dark:border-red-800/60'"
+                class="px-2.5 py-0.5 rounded-md text-xs border transition-all cursor-pointer">Anulados</button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mr-0.5">Pago:</span>
+        <button type="button" *ngFor="let m of ['TODOS', 'EFECTIVO', 'YAPE', 'PLIN', 'TARJETA', 'TRANSFERENCIA']"
+                (click)="setFiltroMetodo($any(m))"
+                [ngClass]="filtroMetodo === m ? 'bg-blue-600 text-white font-bold border-blue-600' : 'bg-white dark:bg-[#1e1e1e] text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'"
+                class="px-2 py-0.5 rounded-md text-xs border transition-all cursor-pointer">
+          {{ m === 'TODOS' ? 'Todos' : m }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLA CON PAGINACIÓN REAL DEL BACKEND -->
+  <div class="overflow-x-auto w-full">
+    <p-table [value]="tickets" [loading]="loading" [lazy]="true" (onLazyLoad)="onLazyLoad($event)"
+             [totalRecords]="totalRecords" [rows]="pageSize" [first]="first"
+             [paginator]="true" [rowsPerPageOptions]="[10, 20, 50]"
+             [showCurrentPageReport]="true"
+             currentPageReportTemplate="Mostrando {first} a {last} de {totalRecords} comprobantes"
+             styleClass="p-datatable-sm min-w-[900px]">
+      <ng-template pTemplate="header">
+        <tr>
+          <th style="width: 110px">N° Ticket</th>
+          <th style="width: 150px">Fecha y Hora</th>
+          <th style="min-width: 150px">Cliente</th>
+          <th style="min-width: 220px">Especialista(s)</th>
+          <th style="width: 150px">Método de Pago</th>
+          <th style="width: 110px">Estado</th>
+          <th style="width: 120px" class="text-right">Total</th>
+          <th style="width: 100px" class="text-center">Acciones</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-ticket>
+        <tr [ngClass]="{'bg-red-50/50 dark:bg-red-950/20': ticket.activo === false}">
+          <td class="font-bold text-gray-900 dark:text-white whitespace-nowrap">#{{ padTicket(ticket.id) }}</td>
+          <td class="text-xs text-gray-600 dark:text-gray-400 whitespace-nowrap">{{ ticket.fechaEmision | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td>
+            <div class="font-medium text-sm text-gray-800 dark:text-gray-200">{{ ticket.clienteNombreCompleto }}</div>
+          </td>
+          <td>
+            <div class="text-xs text-gray-600 dark:text-gray-400 flex flex-col gap-0.5">
+              <ng-container *ngIf="getEspecialistas(ticket).length > 0; else noEspecialista">
+                <div *ngFor="let esp of getEspecialistas(ticket)" class="flex items-center gap-1">
+                  <i class="pi pi-user text-[10px] text-[#bca028]"></i>
+                  <span>{{ esp }}</span>
+                </div>
+              </ng-container>
+              <ng-template #noEspecialista>
+                <span class="text-gray-400">—</span>
+              </ng-template>
+            </div>
+          </td>
+          <td>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap"
+                  [ngClass]="getMetodoBadgeClass(ticket.metodoPago)">
+              <i class="pi text-[10px]" [ngClass]="getMetodoIcon(ticket.metodoPago)"></i>
+              {{ ticket.metodoPago }}
+            </span>
+          </td>
+          <td>
+            <p-tag [severity]="ticket.activo ? 'success' : 'danger'"
+                   [value]="ticket.activo ? 'EMITIDO' : 'ANULADO'"></p-tag>
+          </td>
+          <td class="text-right font-bold whitespace-nowrap"
+              [ngClass]="ticket.activo ? 'text-gray-900 dark:text-white' : 'text-red-500 line-through'">
+            S/ {{ ticket.total | number:'1.2-2' }}
+          </td>
+          <td class="text-center">
+            <div class="flex justify-center gap-1">
+              <button pButton icon="pi pi-eye" class="p-button-rounded p-button-text p-button-sm p-button-info"
+                      pTooltip="Ver Detalle / Re-imprimir" (click)="verDetalle(ticket)"></button>
+              <button pButton icon="pi pi-times" class="p-button-rounded p-button-text p-button-sm p-button-danger"
+                      pTooltip="Anular Venta" [disabled]="!ticket.activo" (click)="confirmarAnulacion(ticket)"></button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="8" class="text-center p-8 text-gray-500">
+            <i class="pi pi-receipt text-3xl mb-2 block text-gray-400"></i>
+            No se encontraron comprobantes para el filtro seleccionado.
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
   </div>
 </div>
 
-<!-- Modal de Detalle (No se imprime directamente desde el modal, sino que se muestra el ticket abajo para print) -->
-<p-dialog [header]="'Detalle de Venta #' + (ticketSeleccionado?.id | number:'3.0-0')" 
-          [(visible)]="displayDetalle" [modal]="true" [style]="{width: '500px'}" 
+<!-- Modal de Detalle -->
+<p-dialog [header]="'Detalle de Venta #' + padTicket(ticketSeleccionado?.id)"
+          [(visible)]="displayDetalle" [modal]="true" [style]="{width: '500px'}"
           [draggable]="false" [resizable]="false">
-  
+
   <div *ngIf="ticketSeleccionado" class="flex flex-col gap-4">
-    <!-- Resumen -->
     <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl flex justify-between items-center border border-gray-100 dark:border-gray-700">
       <div>
-        <div class="text-sm text-gray-500">Cliente</div>
-        <div class="font-bold text-lg">{{ticketSeleccionado.clienteNombreCompleto}}</div>
+        <div class="text-xs text-gray-500">Cliente</div>
+        <div class="font-bold text-base">{{ ticketSeleccionado.clienteNombreCompleto }}</div>
+        <div class="text-xs text-gray-400 mt-0.5">{{ ticketSeleccionado.fechaEmision | date:'dd/MM/yyyy HH:mm' }} · {{ ticketSeleccionado.metodoPago }}</div>
       </div>
       <div class="text-right">
-        <div class="text-sm text-gray-500">Total Pagado</div>
-        <div class="font-bold text-2xl text-[#bca028]">S/ {{ticketSeleccionado.total | number:'1.2-2'}}</div>
+        <div class="text-xs text-gray-500">Total Pagado</div>
+        <div class="font-bold text-2xl text-[#bca028]">S/ {{ ticketSeleccionado.total | number:'1.2-2' }}</div>
       </div>
     </div>
 
-    <!-- Lista de Detalles -->
     <div>
-      <h3 class="font-bold text-gray-700 dark:text-gray-300 mb-3 border-b pb-2">Servicios y Productos</h3>
-      <div class="flex flex-col gap-3">
+      <h3 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-3 border-b dark:border-gray-700 pb-2">Servicios y Productos</h3>
+      <div class="flex flex-col gap-2.5">
         <div *ngFor="let det of ticketSeleccionado.detalles" class="flex justify-between items-center">
           <div>
-            <div class="font-bold">{{det.servicioNombre || det.productoNombre}}</div>
-            <div class="text-sm text-gray-500">
-              Atendido por: {{det.empleadoNombreCompleto || 'N/A'}}
-            </div>
+            <div class="font-semibold text-sm">{{ det.servicioNombre || det.productoNombre }}</div>
+            <div class="text-xs text-gray-500">Atendido por: {{ det.empleadoNombreCompleto || '—' }}</div>
           </div>
           <div class="text-right">
-            <div class="font-medium text-gray-800 dark:text-gray-200">S/ {{det.subtotal | number:'1.2-2'}}</div>
-            <div class="text-xs text-gray-400">{{det.cantidad}} x S/ {{det.precioUnitario | number:'1.2-2'}}</div>
+            <div class="font-medium text-sm text-gray-800 dark:text-gray-200">S/ {{ det.subtotal | number:'1.2-2' }}</div>
+            <div class="text-xs text-gray-400">{{ det.cantidad }} x S/ {{ det.precioUnitario | number:'1.2-2' }}</div>
           </div>
         </div>
       </div>
     </div>
 
-    <div *ngIf="!ticketSeleccionado.activo" class="mt-4 p-3 bg-red-50 text-red-700 border border-red-200 rounded-lg flex gap-3 items-center">
+    <div *ngIf="!ticketSeleccionado.activo" class="p-3 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 rounded-lg flex gap-3 items-center">
       <i class="pi pi-info-circle text-xl"></i>
       <div>
-        <div class="font-bold">Esta venta ha sido ANULADA</div>
-        <div class="text-sm">El monto fue restado de la caja y el inventario devuelto.</div>
+        <div class="font-bold text-sm">Esta venta ha sido ANULADA</div>
+        <div class="text-xs">El monto fue restado de la caja y el inventario/comisiones revertidos.</div>
       </div>
     </div>
   </div>
 
   <ng-template pTemplate="footer">
     <button pButton label="Cerrar" icon="pi pi-times" class="p-button-text" (click)="displayDetalle = false"></button>
-    <button pButton label="Re-Imprimir Ticket" icon="pi pi-print" class="bg-[#bca028] hover:bg-[#9d841f] text-white border-none" (click)="imprimirTicket()" [disabled]="!ticketSeleccionado?.activo"></button>
+    <button pButton label="Re-Imprimir Ticket" icon="pi pi-print" [loading]="imprimiendoRed"
+            class="bg-[#bca028] hover:bg-[#9d841f] text-white border-none"
+            (click)="imprimirTicket()" [disabled]="!ticketSeleccionado?.activo"></button>
   </ng-template>
 </p-dialog>
 
-<!-- SECCIÓN PARA IMPRESIÓN (Igual que en Caja) -->
+<!-- SECCIÓN PARA IMPRESIÓN DE RESPALDO (DATOS REALES DE LA EMPRESA) -->
 <div class="hidden print:block font-mono text-black w-[80mm] p-4 bg-white" *ngIf="ticketSeleccionado">
-    <div class="text-center mb-4">
-        <!-- Reutilizamos el logo de la empresa -->
-        <h1 class="text-2xl font-bold mb-1">SPA DIANA</h1>
-        <div class="text-sm">Mi Salón S.A.C.</div>
-        <div class="text-sm">RUC: 20123456789</div>
-        <div class="text-sm">Av. Principal 123 - Ciudad</div>
-        <div class="text-sm mt-2 font-bold border-y border-dashed border-black py-1">
-            COPIA DE NOTA DE VENTA
-        </div>
-        <div class="text-sm mt-1">Ticket #{{ticketSeleccionado.id | number:'3.0-0'}}</div>
-        <div class="text-sm">{{ticketSeleccionado.fechaEmision | date:'dd/MM/yyyy HH:mm'}}</div>
+  <div class="text-center mb-4">
+    <h1 class="text-2xl font-bold mb-1">{{ empresa?.nombreComercial || 'MI SALÓN' }}</h1>
+    <div class="text-sm" *ngIf="empresa?.razonSocial">{{ empresa?.razonSocial }}</div>
+    <div class="text-sm" *ngIf="empresa?.ruc">RUC: {{ empresa?.ruc }}</div>
+    <div class="text-sm" *ngIf="empresa?.direccion">{{ empresa?.direccion }}</div>
+    <div class="text-sm mt-2 font-bold border-y border-dashed border-black py-1">
+      COPIA DE NOTA DE VENTA
+    </div>
+    <div class="text-sm mt-1">Ticket #{{ padTicket(ticketSeleccionado.id) }}</div>
+    <div class="text-sm">{{ ticketSeleccionado.fechaEmision | date:'dd/MM/yyyy HH:mm' }}</div>
+  </div>
+
+  <div class="mb-4 text-sm">
+    <div><span class="font-bold">Cliente:</span> {{ ticketSeleccionado.clienteNombreCompleto }}</div>
+    <div><span class="font-bold">Pago:</span> {{ ticketSeleccionado.metodoPago }}</div>
+  </div>
+
+  <div class="w-full mb-4 text-sm">
+    <div class="flex font-bold border-b border-dashed border-black pb-1 mb-1">
+      <div class="w-10">Cant</div>
+      <div class="flex-1">Desc</div>
+      <div class="w-16 text-right">Monto</div>
     </div>
 
-    <div class="mb-4 text-sm">
-        <div><span class="font-bold">Cliente:</span> {{ticketSeleccionado.clienteNombreCompleto}}</div>
-        <div><span class="font-bold">Pago:</span> {{ticketSeleccionado.metodoPago}}</div>
+    <div class="flex py-1" *ngFor="let det of ticketSeleccionado.detalles">
+      <div class="w-10">{{ det.cantidad }}</div>
+      <div class="flex-1">
+        <div>{{ det.servicioNombre || det.productoNombre }}</div>
+        <div class="text-xs text-gray-500">x S/ {{ det.precioUnitario | number:'1.2-2' }}</div>
+      </div>
+      <div class="w-16 text-right">S/ {{ det.subtotal | number:'1.2-2' }}</div>
     </div>
+  </div>
 
-    <div class="w-full mb-4 text-sm">
-        <div class="flex font-bold border-b border-dashed border-black pb-1 mb-1">
-            <div class="w-10">Cant</div>
-            <div class="flex-1">Desc</div>
-            <div class="w-16 text-right">Monto</div>
-        </div>
-        
-        <div class="flex py-1" *ngFor="let det of ticketSeleccionado.detalles">
-            <div class="w-10">{{det.cantidad}}</div>
-            <div class="flex-1">
-                <div>{{det.servicioNombre || det.productoNombre}}</div>
-                <div class="text-xs text-gray-500">x S/ {{det.precioUnitario | number:'1.2-2'}}</div>
-            </div>
-            <div class="w-16 text-right">S/ {{det.subtotal | number:'1.2-2'}}</div>
-        </div>
-    </div>
+  <div class="flex justify-between font-bold text-lg border-t border-dashed border-black pt-2 mb-6">
+    <div>TOTAL</div>
+    <div>S/ {{ ticketSeleccionado.total | number:'1.2-2' }}</div>
+  </div>
 
-    <div class="flex justify-between font-bold text-lg border-t border-dashed border-black pt-2 mb-6">
-        <div>TOTAL</div>
-        <div>S/ {{ticketSeleccionado.total | number:'1.2-2'}}</div>
-    </div>
-
-    <div class="text-center text-sm">
-        <div>¡Gracias por su visita!</div>
-        <div class="mt-2 text-xs">Desarrollado por System Salon</div>
-    </div>
+  <div class="text-center text-sm">
+    <div>¡Gracias por su preferencia!</div>
+  </div>
 </div>

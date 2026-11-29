@@ -1,28 +1,98 @@
-<div class="p-6 h-full bg-[#f4f7fa] dark:bg-[#1a1a1a] flex flex-col gap-6">
-  <!-- Cabecera -->
-  <div class="flex justify-between items-center bg-white dark:bg-[#2d2d2d] p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
-    <div class="flex items-center gap-4">
-      <div class="w-12 h-12 bg-[#f4f7fa] dark:bg-gray-800 rounded-xl flex items-center justify-center">
-        <i class="pi pi-money-bill text-[#bca028] text-xl"></i>
+<div class="p-4 sm:p-5 bg-[#f4f7fa] dark:bg-[#1a1a1a] flex flex-col gap-4">
+  <!-- Cabecera Compacta -->
+  <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 bg-white dark:bg-[#2d2d2d] p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 bg-[#f4f7fa] dark:bg-gray-800 rounded-xl flex items-center justify-center shrink-0">
+        <i class="pi pi-money-bill text-[#bca028] text-lg"></i>
       </div>
       <div>
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white m-0">Monitor de Pagos</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400 m-0 mt-1">Control de liquidaciones y fondos retenidos</p>
+        <h1 class="text-lg sm:text-xl font-bold text-gray-900 dark:text-white m-0">Monitor de Pagos</h1>
+        <p class="text-xs text-gray-500 dark:text-gray-400 m-0">Control de liquidaciones, sueldos fijos, comisiones y adelantos</p>
       </div>
-      <div class="flex items-center gap-3">
-        <p-calendar [(ngModel)]="rangoFechas" selectionMode="range" [readonlyInput]="true" placeholder="Rango de Fechas" class="w-64" styleClass="w-full" appendTo="body"></p-calendar>
-        <button (click)="generarLiquidaciones()"
-                class="px-4 py-2 bg-[#bca028] text-white hover:bg-[#a68c22] rounded-lg text-sm font-medium transition-colors flex items-center gap-2 shadow-sm">
-          <i class="pi pi-cog"></i> Pre-Calcular Pagos
-        </button>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-start lg:justify-end">
+      <p-calendar [(ngModel)]="rangoFechas" selectionMode="range" [readonlyInput]="true" dateFormat="dd/mm/yy"
+                  placeholder="Rango de Fechas" class="w-56" styleClass="w-full" appendTo="body"></p-calendar>
+      <button (click)="generarLiquidaciones()" [disabled]="loading"
+              class="px-3.5 py-2 bg-[#bca028] text-white hover:bg-[#a68c22] rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer">
+        <i class="pi pi-cog" [class.pi-spin]="loading"></i> Pre-Calcular Pagos
+      </button>
+    </div>
+  </div>
+
+  <!-- Tarjetas KPI Resumen -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+    <div class="px-3.5 py-2.5 bg-white dark:bg-[#2d2d2d] rounded-xl border border-gray-100 dark:border-gray-800 flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+        <i class="pi pi-percentage text-sm"></i>
+      </div>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total Comisiones</div>
+        <div class="text-base font-black text-emerald-600 dark:text-emerald-400">S/ {{ resumenTotalComisiones | number:'1.2-2' }}</div>
+      </div>
+    </div>
+
+    <div class="px-3.5 py-2.5 bg-white dark:bg-[#2d2d2d] rounded-xl border border-gray-100 dark:border-gray-800 flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+        <i class="pi pi-wallet text-sm"></i>
+      </div>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Total Sueldos Fijos</div>
+        <div class="text-base font-black text-blue-600 dark:text-blue-400">S/ {{ resumenTotalSueldosFijos | number:'1.2-2' }}</div>
+      </div>
+    </div>
+
+    <div class="px-3.5 py-2.5 bg-white dark:bg-[#2d2d2d] rounded-xl border border-gray-100 dark:border-gray-800 flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-red-500/15 text-red-500 flex items-center justify-center shrink-0">
+        <i class="pi pi-minus-circle text-sm"></i>
+      </div>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Descuentos / Adelantos</div>
+        <div class="text-base font-black text-red-500">- S/ {{ resumenTotalDescuentos | number:'1.2-2' }}</div>
+      </div>
+    </div>
+
+    <div class="px-3.5 py-2.5 bg-white dark:bg-[#2d2d2d] rounded-xl border border-[#bca028]/30 flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-[#bca028]/15 text-[#bca028] flex items-center justify-center shrink-0">
+        <i class="pi pi-dollar text-sm"></i>
+      </div>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-[#bca028]">Total Neto a Pagar</div>
+        <div class="text-base font-black text-gray-900 dark:text-white">S/ {{ resumenTotalNeto | number:'1.2-2' }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra de Filtros -->
+  <div class="flex flex-wrap items-center justify-between gap-2.5 bg-white dark:bg-[#2d2d2d] p-3 rounded-xl border border-gray-100 dark:border-gray-800">
+    <div class="relative flex-1 min-w-[200px] max-w-sm">
+      <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+      <input type="text" [(ngModel)]="busquedaEmpleado" placeholder="Buscar especialista..."
+             class="w-full bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-gray-700 rounded-lg !pl-8 !pr-3 py-1.5 text-xs text-gray-800 dark:text-gray-100 focus:outline-none focus:border-[#bca028]" />
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <p-dropdown [options]="periodosDisponibles" [(ngModel)]="filtroPeriodo" optionLabel="label" optionValue="value"
+                  styleClass="text-xs w-52" appendTo="body"></p-dropdown>
+
+      <div class="flex items-center gap-1">
+        <button type="button" (click)="filtroEstado = 'TODOS'"
+                [ngClass]="filtroEstado === 'TODOS' ? 'bg-[#bca028] text-white font-bold' : 'bg-gray-100 dark:bg-[#1e1e1e] text-gray-600 dark:text-gray-300'"
+                class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition-all">Todos</button>
+        <button type="button" (click)="filtroEstado = 'PENDIENTE'"
+                [ngClass]="filtroEstado === 'PENDIENTE' ? 'bg-amber-600 text-white font-bold' : 'bg-gray-100 dark:bg-[#1e1e1e] text-gray-600 dark:text-gray-300'"
+                class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition-all">Pendientes</button>
+        <button type="button" (click)="filtroEstado = 'PAGADO'"
+                [ngClass]="filtroEstado === 'PAGADO' ? 'bg-emerald-600 text-white font-bold' : 'bg-gray-100 dark:bg-[#1e1e1e] text-gray-600 dark:text-gray-300'"
+                class="px-2.5 py-1 rounded-md text-xs cursor-pointer transition-all">Pagados</button>
       </div>
     </div>
   </div>
 
   <!-- Contenedor Principal -->
-  <div class="bg-white dark:bg-[#2d2d2d] rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden flex-1 flex flex-col">
+  <div class="bg-white dark:bg-[#2d2d2d] rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-x-auto">
     <p-table 
-      [value]="liquidaciones" 
+      [value]="liquidacionesFiltradas" 
       [loading]="loading"
       [paginator]="true" 
       [rows]="10"
@@ -38,7 +108,7 @@
           <th class="bg-[#f4f7fa] dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold p-4 border-b-0">Periodo</th>
           <th class="bg-[#f4f7fa] dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold p-4 border-b-0">Días Asist.</th>
           <th class="bg-[#f4f7fa] dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold p-4 border-b-0">Comisión</th>
-          <th class="bg-[#f4f7fa] dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold p-4 border-b-0">Fijo Prop.</th>
+          <th class="bg-[#f4f7fa] dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold p-4 border-b-0">Sueldo Fijo</th>
           <th class="bg-[#f4f7fa] dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold p-4 border-b-0">Descuentos</th>
           <th class="bg-[#f4f7fa] dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold p-4 border-b-0">Total a Pagar</th>
           <th class="bg-[#f4f7fa] dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold p-4 border-b-0">Estado</th>

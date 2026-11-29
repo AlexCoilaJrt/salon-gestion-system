@@ -44,6 +44,57 @@ export class LiquidacionesComponent implements OnInit {
   loading = false;
   rangoFechas: Date[] | undefined;
 
+  // Filtros de tabla
+  busquedaEmpleado = '';
+  filtroEstado: 'TODOS' | 'PENDIENTE' | 'PAGADO' = 'TODOS';
+  filtroPeriodo = 'TODOS';
+
+  get periodosDisponibles(): { label: string; value: string }[] {
+    const set = new Set<string>();
+    for (const l of this.liquidaciones) {
+      if (l.fechaInicio && l.fechaFin) {
+        set.add(`${l.fechaInicio}|${l.fechaFin}`);
+      }
+    }
+    const items = Array.from(set).sort().reverse().map(key => {
+      const [ini, fin] = key.split('|');
+      return { label: `${ini} al ${fin}`, value: key };
+    });
+    return [{ label: 'Todos los períodos', value: 'TODOS' }, ...items];
+  }
+
+  get liquidacionesFiltradas(): LiquidacionResponse[] {
+    const q = this.busquedaEmpleado.trim().toLowerCase();
+    return this.liquidaciones.filter(l => {
+      if (this.filtroPeriodo !== 'TODOS' && `${l.fechaInicio}|${l.fechaFin}` !== this.filtroPeriodo) {
+        return false;
+      }
+      if (this.filtroEstado !== 'TODOS' && l.estado !== this.filtroEstado) {
+        return false;
+      }
+      if (q && !(l.empleadoNombreCompleto || '').toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  get resumenTotalComisiones(): number {
+    return this.liquidacionesFiltradas.reduce((acc, l) => acc + Number(l.totalComision || 0), 0);
+  }
+
+  get resumenTotalSueldosFijos(): number {
+    return this.liquidacionesFiltradas.reduce((acc, l) => acc + Number(l.sueldoFijoProporcional || 0), 0);
+  }
+
+  get resumenTotalDescuentos(): number {
+    return this.liquidacionesFiltradas.reduce((acc, l) => acc + Number(l.descuentosAdelantos || 0), 0);
+  }
+
+  get resumenTotalNeto(): number {
+    return this.liquidacionesFiltradas.reduce((acc, l) => acc + Number(l.totalPagar || 0), 0);
+  }
+
   // Desglose de servicios de una liquidación
   displayDetalle = false;
   loadingDetalle = false;
@@ -112,52 +163,25 @@ export class LiquidacionesComponent implements OnInit {
     const inicioStr = this.formatDate(this.rangoFechas[0]);
     const finStr = this.formatDate(this.rangoFechas[1]);
 
-    this.incentivoService.getLiquidaciones(inicioStr, finStr).subscribe({
-      next: (data: any[]) => {
-        // El backend crea la liquidación si no existe y recalcula las PENDIENTE con las ventas nuevas;
-        // las PAGADAS/RETENIDAS se devuelven tal cual.
-        const peticiones = data.map(item => this.liquidacionesService.crearLiquidacion({
-          empleadoId: item.empleadoId,
-          fechaInicio: inicioStr,
-          fechaFin: finStr,
-          totalVentas: item.totalVentas,
-          totalComision: item.totalComision,
-          sueldoFijoProporcional: item.sueldoFijoProporcional || 0,
-          descuentos: item.descuentosAdelantos || 0,
-          totalAPagar: item.totalPagar,
-          estado: 'PENDIENTE',
-          diasAsistidos: item.diasAsistidos || 0
-        }));
-
-        if (peticiones.length === 0) {
-          this.loading = false;
-          return;
-        }
-
-        forkJoin(peticiones).subscribe({
-          next: (guardadas) => {
-            guardadas.forEach(liq => {
-              const index = this.liquidaciones.findIndex(l => l.id === liq.id);
-              if (index !== -1) {
-                this.liquidaciones[index] = liq;
-              } else {
-                this.liquidaciones.push(liq);
-              }
-            });
-            this.liquidaciones = [...this.liquidaciones];
-            this.loading = false;
-            this.messageService.add({severity:'success', summary:'Calculado', detail:'Pagos calculados y actualizados con las ventas del periodo.'});
-          },
-          error: (err) => {
-            console.error('Error al guardar liquidación:', err);
-            this.loading = false;
-            this.messageService.add({severity:'error', summary:'Error Backend', detail:'Fallo al registrar un pago. Revisa si el backend fue reiniciado.'});
+    this.liquidacionesService.precalcularPeriodo(inicioStr, finStr).subscribe({
+      next: (guardadas) => {
+        guardadas.forEach(liq => {
+          const index = this.liquidaciones.findIndex(l => l.id === liq.id);
+          if (index !== -1) {
+            this.liquidaciones[index] = liq;
+          } else {
+            this.liquidaciones.unshift(liq);
           }
         });
-      },
-      error: () => {
+        this.liquidaciones = [...this.liquidaciones];
+        this.filtroPeriodo = `${inicioStr}|${finStr}`;
         this.loading = false;
-        this.messageService.add({severity:'error', summary:'Error', detail:'Fallo al calcular los pagos'});
+        this.messageService.add({severity:'success', summary:'Calculado', detail:'Pagos calculados y actualizados con las ventas del periodo.'});
+      },
+      error: (err) => {
+        console.error('Error al precalcular liquidaciones:', err);
+        this.loading = false;
+        this.messageService.add({severity:'error', summary:'Error', detail:'Fallo al calcular los pagos del periodo.'});
       }
     });
   }

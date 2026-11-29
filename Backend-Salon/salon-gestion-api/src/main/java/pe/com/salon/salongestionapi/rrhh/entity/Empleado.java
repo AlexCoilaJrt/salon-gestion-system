@@ -56,18 +56,12 @@ public class Empleado {
     private Boolean estado = true;
 
     @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-        name = "empleado_especialidad",
-        joinColumns = @JoinColumn(name = "empleado_id"),
-        inverseJoinColumns = @JoinColumn(name = "especialidad_id")
-    )
+    @JoinTable(name = "empleado_especialidad", joinColumns = @JoinColumn(name = "empleado_id"), inverseJoinColumns = @JoinColumn(name = "especialidad_id"))
     private java.util.Set<Especialidad> especialidades = new java.util.HashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "turno_id")
     private Turno turno;
-
-  
 
     @Transient
     public String getTipoRemuneracionEfectivo() {
@@ -80,9 +74,11 @@ public class Empleado {
         }
         if (especialidades != null && !especialidades.isEmpty()) {
             boolean tieneFijo = especialidades.stream().anyMatch(e -> Boolean.TRUE.equals(e.getEstado())
-                    && ("FIJO".equalsIgnoreCase(e.getTipoPago()) || "Sueldo Fijo Mensual".equalsIgnoreCase(e.getTipoPago())));
+                    && ("FIJO".equalsIgnoreCase(e.getTipoPago())
+                            || "Sueldo Fijo Mensual".equalsIgnoreCase(e.getTipoPago())));
             boolean tienePorc = especialidades.stream().anyMatch(e -> Boolean.TRUE.equals(e.getEstado())
-                    && ("PORCENTAJE".equalsIgnoreCase(e.getTipoPago()) || "Porcentaje de Comisión".equalsIgnoreCase(e.getTipoPago())));
+                    && ("PORCENTAJE".equalsIgnoreCase(e.getTipoPago())
+                            || "Porcentaje de Comisión".equalsIgnoreCase(e.getTipoPago())));
             if (tieneFijo && tienePorc) {
                 return "HIBRIDO";
             }
@@ -95,6 +91,9 @@ public class Empleado {
 
     @Transient
     public java.math.BigDecimal getSueldoFijoEfectivo() {
+        if ("SOLO_COMISION".equalsIgnoreCase(getTipoRemuneracionEfectivo())) {
+            return java.math.BigDecimal.ZERO;
+        }
         if (sueldoFijo != null && sueldoFijo.compareTo(java.math.BigDecimal.ZERO) > 0) {
             return sueldoFijo;
         }
@@ -102,7 +101,8 @@ public class Empleado {
             java.math.BigDecimal acum = java.math.BigDecimal.ZERO;
             for (Especialidad e : especialidades) {
                 if (Boolean.TRUE.equals(e.getEstado())
-                        && ("FIJO".equalsIgnoreCase(e.getTipoPago()) || "Sueldo Fijo Mensual".equalsIgnoreCase(e.getTipoPago()))) {
+                        && ("FIJO".equalsIgnoreCase(e.getTipoPago())
+                                || "Sueldo Fijo Mensual".equalsIgnoreCase(e.getTipoPago()))) {
                     if (e.getMontoFijo() != null) {
                         acum = acum.add(e.getMontoFijo());
                     }
@@ -115,7 +115,8 @@ public class Empleado {
         return java.math.BigDecimal.ZERO;
     }
 
-    // Método utilitario para no guardar la edad en base de datos (ya que cambia cada año)
+    // Método utilitario para no guardar la edad en base de datos (ya que cambia
+    // cada año)
     @Transient
     public Integer getEdad() {
         if (this.fechaNacimiento == null) {

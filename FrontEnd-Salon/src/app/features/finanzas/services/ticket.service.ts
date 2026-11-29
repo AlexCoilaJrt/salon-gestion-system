@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 
 export interface TicketDetalleResponse {
   id: number;
@@ -36,15 +37,48 @@ export interface TicketResponse {
   detalles: TicketDetalleResponse[];
 }
 
+export interface FacturacionPageResponse {
+  content: TicketResponse[];
+  pageNumber: number;
+  pageSize: number;
+  totalElements: number;
+  totalPages: number;
+  isLast: boolean;
+  totalFacturado: number;
+  totalAnulado: number;
+  cantidadEmitidos: number;
+  cantidadAnulados: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class TicketService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:8080/api/operaciones/tickets';
+  private apiUrl = `${environment.apiUrl}/operaciones/tickets`;
 
   obtenerTodosTickets(): Observable<TicketResponse[]> {
     return this.http.get<TicketResponse[]>(this.apiUrl);
+  }
+
+  obtenerFacturacionPaginada(filtros: {
+    fechaInicio?: string;
+    fechaFin?: string;
+    search?: string;
+    estado?: string;
+    metodoPago?: string;
+    page?: number;
+    size?: number;
+  }): Observable<FacturacionPageResponse> {
+    let params = new HttpParams()
+      .set('page', String(filtros.page ?? 0))
+      .set('size', String(filtros.size ?? 10));
+    if (filtros.fechaInicio) params = params.set('fechaInicio', filtros.fechaInicio);
+    if (filtros.fechaFin) params = params.set('fechaFin', filtros.fechaFin);
+    if (filtros.search && filtros.search.trim()) params = params.set('search', filtros.search.trim());
+    if (filtros.estado && filtros.estado !== 'TODOS') params = params.set('estado', filtros.estado);
+    if (filtros.metodoPago && filtros.metodoPago !== 'TODOS') params = params.set('metodoPago', filtros.metodoPago);
+    return this.http.get<FacturacionPageResponse>(`${this.apiUrl}/facturacion`, { params });
   }
 
   obtenerTicketsPendientes(): Observable<TicketResponse[]> {

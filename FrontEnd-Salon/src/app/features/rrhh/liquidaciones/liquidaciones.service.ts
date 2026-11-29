@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 
 export interface LiquidacionRequest {
   empleadoId: number;
@@ -48,12 +49,19 @@ export interface DetalleLiquidacion {
 })
 export class LiquidacionesService {
 
-  private apiUrl = 'http://localhost:8080/api/rrhh/liquidaciones';
+  private apiUrl = `${environment.apiUrl}/rrhh/liquidaciones`;
 
   constructor(private http: HttpClient) { }
 
   crearLiquidacion(req: LiquidacionRequest): Observable<LiquidacionResponse> {
     return this.http.post<LiquidacionResponse>(this.apiUrl, req);
+  }
+
+  precalcularPeriodo(fechaInicio: string, fechaFin: string): Observable<LiquidacionResponse[]> {
+    return this.http.post<LiquidacionResponse[]>(
+      `${this.apiUrl}/precalcular?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`,
+      {}
+    );
   }
 
   obtenerTodas(): Observable<LiquidacionResponse[]> {
@@ -67,7 +75,7 @@ export class LiquidacionesService {
   // Desglose de los servicios/productos que realizó el especialista en el periodo
   obtenerDetalle(empleadoId: number, fechaInicio: string, fechaFin: string): Observable<DetalleLiquidacion[]> {
     return this.http.get<DetalleLiquidacion[]>(
-      `http://localhost:8080/api/v1/incentivos/liquidaciones/detalle?empleadoId=${empleadoId}&fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`
+      `${environment.apiUrl}/v1/incentivos/liquidaciones/detalle?empleadoId=${empleadoId}&fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`
     );
   }
 

@@ -7,6 +7,7 @@ import java.util.List;
 
 public interface LiquidacionService {
     LiquidacionResponse crearLiquidacion(LiquidacionRequest request);
+    List<LiquidacionResponse> precalcularPeriodo(java.time.LocalDate fechaInicio, java.time.LocalDate fechaFin);
     List<LiquidacionResponse> obtenerPorEmpleado(Long empleadoId);
     List<LiquidacionResponse> obtenerTodas();
     LiquidacionResponse actualizarEstado(Long id, String estado);
