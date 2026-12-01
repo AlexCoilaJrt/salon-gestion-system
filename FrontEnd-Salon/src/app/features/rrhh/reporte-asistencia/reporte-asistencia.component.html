@@ -245,9 +245,24 @@
           {{ reg.horaEntrada ? ('1970-01-01T' + reg.horaEntrada | date:'shortTime') : '--:--' }}
         </td>
         <td class="text-sky-600 dark:text-sky-400 text-xs font-medium">
-          <span *ngIf="reg.horaInicioDescanso">
-            {{ '1970-01-01T' + reg.horaInicioDescanso | date:'shortTime' }} - {{ reg.horaFinDescanso ? ('1970-01-01T' + reg.horaFinDescanso | date:'shortTime') : '...' }}
-          </span>
+          <div *ngIf="reg.horaInicioDescanso" class="flex flex-col gap-0.5">
+            <span>
+              {{ '1970-01-01T' + reg.horaInicioDescanso | date:'shortTime' }} - {{ reg.horaFinDescanso ? ('1970-01-01T' + reg.horaFinDescanso | date:'shortTime') : 'En curso...' }}
+            </span>
+            <div class="flex items-center gap-1 flex-wrap" *ngIf="reg.refrigerioMinutosTomados && reg.refrigerioMinutosTomados > 0">
+              <span class="text-[10px] px-1.5 py-0.2 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold">
+                {{ reg.refrigerioMinutosTomados }} min
+              </span>
+              <span *ngIf="reg.excesoRefrigerioMinutos && reg.excesoRefrigerioMinutos > 0"
+                    class="text-[10px] px-1.5 py-0.2 rounded bg-red-500/15 text-red-600 dark:text-red-400 font-bold border border-red-500/30">
+                +{{ reg.excesoRefrigerioMinutos }} min exceso
+              </span>
+              <span *ngIf="(!reg.excesoRefrigerioMinutos || reg.excesoRefrigerioMinutos === 0) && reg.horaFinDescanso && reg.turnoDuracionRefrigerioMinutos"
+                    class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
+                OK
+              </span>
+            </div>
+          </div>
           <span *ngIf="!reg.horaInicioDescanso" class="text-gray-400">--:--</span>
         </td>
         <td class="text-red-600 dark:text-red-400 font-bold">

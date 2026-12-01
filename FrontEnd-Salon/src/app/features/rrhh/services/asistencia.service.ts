@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 
 export interface AsistenciaResponse {
   id: number;
@@ -13,6 +14,10 @@ export interface AsistenciaResponse {
   turnoHoraSalida?: string;
   turnoHoraInicioRefrigerio?: string;
   turnoHoraFinRefrigerio?: string;
+  turnoTipoRefrigerio?: 'SIN_REFRIGERIO' | 'FLEXIBLE' | 'FIJO';
+  turnoDuracionRefrigerioMinutos?: number;
+  refrigerioMinutosTomados?: number;
+  excesoRefrigerioMinutos?: number;
   turnoToleranciaMinutos?: number;
   origenMarcacion?: string;
   fecha: string;
@@ -31,7 +36,7 @@ export interface AsistenciaResponse {
 })
 export class AsistenciaService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:8080/api/rrhh/asistencias';
+  private apiUrl = `${environment.apiUrl}/rrhh/asistencias`;
 
   getReporte(inicio: string, fin: string): Observable<AsistenciaResponse[]> {
     let params = new HttpParams().set('inicio', inicio).set('fin', fin);

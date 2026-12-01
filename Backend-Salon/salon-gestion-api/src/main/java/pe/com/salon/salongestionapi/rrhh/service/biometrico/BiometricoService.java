@@ -268,14 +268,31 @@ public class BiometricoService {
                 return false;
             }
 
-            boolean tieneRefrigerioConfigurado = empleado.getTurno() != null
-                    && empleado.getTurno().getHoraInicioRefrigerio() != null
-                    && empleado.getTurno().getHoraFinRefrigerio() != null;
+            String tipoRefrigerio = empleado.getTurno() != null
+                    ? empleado.getTurno().getTipoRefrigerioEfectivo()
+                    : "SIN_REFRIGERIO";
 
-            // Si tiene refrigerio configurado (o aún no marcó refrigerio y falta más de 1 hora para su hora de salida)
+            // Determinar si la 2da marcación corresponde a INICIO DE REFRIGERIO (en modo FLEXIBLE o FIJO)
             boolean esHoraDeRefrigerio = false;
             if (reg.getHoraInicioDescanso() == null && reg.getHoraSalida() == null) {
-                if (tieneRefrigerioConfigurado) {
+                if ("FLEXIBLE".equals(tipoRefrigerio)) {
+                    // En modo FLEXIBLE puede salir a almorzar a cualquier hora mientras falte más del tiempo de refrigerio (mín. 60 min) para su salida
+                    LocalTime horaSalidaTurno = empleado.getTurno().getHoraSalida();
+                    if (horaSalidaTurno == null) {
+                        esHoraDeRefrigerio = true;
+                    } else {
+                        long minutosHastaSalida = ChronoUnit.MINUTES.between(hora, horaSalidaTurno);
+                        if (minutosHastaSalida < -720) { // turno que cruza medianoche
+                            minutosHastaSalida += 24 * 60;
+                        }
+                        int margenSalida = Math.max(60, empleado.getTurno().getDuracionRefrigerioPermitidaMinutos());
+                        if (minutosHastaSalida > margenSalida) {
+                            esHoraDeRefrigerio = true;
+                        }
+                    }
+                } else if ("FIJO".equals(tipoRefrigerio)
+                        && empleado.getTurno().getHoraInicioRefrigerio() != null
+                        && empleado.getTurno().getHoraFinRefrigerio() != null) {
                     LocalTime iniRef = empleado.getTurno().getHoraInicioRefrigerio().minusMinutes(45);
                     LocalTime finRef = empleado.getTurno().getHoraFinRefrigerio().plusMinutes(45);
                     if (!hora.isBefore(iniRef) && !hora.isAfter(finRef)) {

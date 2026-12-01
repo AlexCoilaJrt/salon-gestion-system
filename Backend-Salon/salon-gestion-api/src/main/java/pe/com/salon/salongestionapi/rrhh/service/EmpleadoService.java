@@ -218,8 +218,10 @@ public class EmpleadoService {
             }
         }
 
-        // Evaluar si está en horario de refrigerio del turno
-        if (turno.getHoraInicioRefrigerio() != null && turno.getHoraFinRefrigerio() != null) {
+        // Evaluar si está en horario de refrigerio fijo del turno (SOLO aplica cuando el turno usa refrigerio FIJO;
+        // en modo FLEXIBLE solo pasa a EN_DESCANSO cuando el empleado marcó su inicio de refrigerio arriba).
+        if ("FIJO".equals(turno.getTipoRefrigerioEfectivo())
+                && turno.getHoraInicioRefrigerio() != null && turno.getHoraFinRefrigerio() != null) {
             if (estaEnRangoHorario(ahora, turno.getHoraInicioRefrigerio(), turno.getHoraFinRefrigerio())) {
                 return actualizarSiCambio(empleado, pe.com.salon.salongestionapi.rrhh.entity.EstadoDisponibilidad.EN_DESCANSO);
             }

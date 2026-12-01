@@ -1,12 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 
 export interface Turno {
   id?: number;
   nombre: string;
   horaEntrada: string;
   horaSalida: string;
+  tipoRefrigerio?: 'SIN_REFRIGERIO' | 'FLEXIBLE' | 'FIJO';
+  duracionRefrigerioMinutos?: number | null;
   horaInicioRefrigerio?: string | null;
   horaFinRefrigerio?: string | null;
   toleranciaMinutos: number;
@@ -18,7 +21,7 @@ export interface Turno {
 })
 export class TurnoService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:8080/api/rrhh/turnos';
+  private apiUrl = `${environment.apiUrl}/rrhh/turnos`;
 
   getAll(): Observable<Turno[]> {
     return this.http.get<Turno[]>(this.apiUrl);

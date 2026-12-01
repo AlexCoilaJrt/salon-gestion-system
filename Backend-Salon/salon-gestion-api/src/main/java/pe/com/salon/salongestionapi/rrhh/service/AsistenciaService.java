@@ -213,9 +213,37 @@ public class AsistenciaService {
             res.setTurnoHoraSalida(emp.getTurno().getHoraSalida());
             res.setTurnoHoraInicioRefrigerio(emp.getTurno().getHoraInicioRefrigerio());
             res.setTurnoHoraFinRefrigerio(emp.getTurno().getHoraFinRefrigerio());
+            res.setTurnoTipoRefrigerio(emp.getTurno().getTipoRefrigerioEfectivo());
+            res.setTurnoDuracionRefrigerioMinutos(emp.getTurno().getDuracionRefrigerioPermitidaMinutos());
             res.setTurnoToleranciaMinutos(emp.getTurno().getToleranciaMinutos());
         } else {
             res.setTurnoNombre("Sin Turno");
+            res.setTurnoTipoRefrigerio("SIN_REFRIGERIO");
+            res.setTurnoDuracionRefrigerioMinutos(0);
+        }
+
+        // Calcular minutos reales tomados de refrigerio y exceso (tanto en modo FLEXIBLE como en FIJO)
+        if (r.getHoraInicioDescanso() != null) {
+            java.time.LocalTime finRef = r.getHoraFinDescanso() != null
+                    ? r.getHoraFinDescanso()
+                    : (r.getFecha() != null && r.getFecha().isEqual(LocalDate.now(ZONE_PERU))
+                        ? java.time.LocalTime.now(ZONE_PERU)
+                        : null);
+            if (finRef != null) {
+                long minsTomados = java.time.temporal.ChronoUnit.MINUTES.between(r.getHoraInicioDescanso(), finRef);
+                if (minsTomados < 0) minsTomados += 24 * 60;
+                int tomados = (int) Math.max(0, minsTomados);
+                res.setRefrigerioMinutosTomados(tomados);
+                int permitidos = res.getTurnoDuracionRefrigerioMinutos() != null ? res.getTurnoDuracionRefrigerioMinutos() : 0;
+                if (permitidos > 0 && tomados > permitidos) {
+                    res.setExcesoRefrigerioMinutos(tomados - permitidos);
+                } else {
+                    res.setExcesoRefrigerioMinutos(0);
+                }
+            }
+        } else {
+            res.setRefrigerioMinutosTomados(0);
+            res.setExcesoRefrigerioMinutos(0);
         }
 
         String obs = r.getObservaciones() != null ? r.getObservaciones().toUpperCase() : "";

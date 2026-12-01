@@ -27,6 +27,10 @@ public class AsistenciaResponse {
     private LocalTime turnoHoraSalida;
     private LocalTime turnoHoraInicioRefrigerio;
     private LocalTime turnoHoraFinRefrigerio;
+    private String turnoTipoRefrigerio;
+    private Integer turnoDuracionRefrigerioMinutos;
+    private Integer refrigerioMinutosTomados;
+    private Integer excesoRefrigerioMinutos;
     private Integer turnoToleranciaMinutos;
     private String origenMarcacion;
 }

@@ -90,6 +90,10 @@ public class DataSeeder implements CommandLineRunner {
                 jdbcTemplate.execute("ALTER TABLE ticket_detalle ADD COLUMN IF NOT EXISTS comision_monto NUMERIC(10,2);");
                 jdbcTemplate.execute("ALTER TABLE turno ADD COLUMN IF NOT EXISTS hora_inicio_refrigerio TIME;");
                 jdbcTemplate.execute("ALTER TABLE turno ADD COLUMN IF NOT EXISTS hora_fin_refrigerio TIME;");
+                jdbcTemplate.execute("ALTER TABLE turno ADD COLUMN IF NOT EXISTS tipo_refrigerio VARCHAR(20);");
+                jdbcTemplate.execute("ALTER TABLE turno ADD COLUMN IF NOT EXISTS duracion_refrigerio_minutos INTEGER;");
+                jdbcTemplate.execute("UPDATE turno SET tipo_refrigerio = 'FIJO' WHERE tipo_refrigerio IS NULL AND hora_inicio_refrigerio IS NOT NULL AND hora_fin_refrigerio IS NOT NULL;");
+                jdbcTemplate.execute("UPDATE turno SET tipo_refrigerio = 'SIN_REFRIGERIO' WHERE tipo_refrigerio IS NULL;");
                 jdbcTemplate.execute("ALTER TABLE ticket ADD COLUMN IF NOT EXISTS fecha_inicio_atencion TIMESTAMP;");
                 jdbcTemplate.execute("ALTER TABLE ticket ADD COLUMN IF NOT EXISTS fecha_fin_atencion TIMESTAMP;");
                 jdbcTemplate.execute("UPDATE ticket SET fecha_inicio_atencion = fecha_emision WHERE fecha_inicio_atencion IS NULL;");

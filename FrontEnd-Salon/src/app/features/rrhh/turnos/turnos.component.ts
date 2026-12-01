@@ -27,7 +27,8 @@ export class TurnosComponent implements OnInit {
   turnoForm: FormGroup;
   isEditMode: boolean = false;
   currentTurnoId: number | null = null;
-  tieneRefrigerio: boolean = false;
+  modoRefrigerio: 'SIN_REFRIGERIO' | 'FLEXIBLE' | 'FIJO' = 'FLEXIBLE';
+  duracionRefrigerioMinutos: number = 60;
 
   // Opciones rápidas de horas y minutos para selección con 1 clic
   horas12: string[] = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
@@ -124,27 +125,37 @@ export class TurnosComponent implements OnInit {
     this.onInputTime24Change(campo, hhmm24);
   }
 
-  setRefrigerioRapido(ini24: string | null, fin24: string | null) {
-    if (!ini24 || !fin24) {
-      this.tieneRefrigerio = false;
-      this.turnoForm.patchValue({ horaInicioRefrigerio: null, horaFinRefrigerio: null });
-      return;
-    }
-    this.tieneRefrigerio = true;
-    this.onInputTime24Change('refIni', ini24);
-    this.onInputTime24Change('refFin', fin24);
-  }
-
-  toggleRefrigerio(activo: boolean) {
-    this.tieneRefrigerio = activo;
-    if (activo) {
+  setModoRefrigerio(modo: 'SIN_REFRIGERIO' | 'FLEXIBLE' | 'FIJO') {
+    this.modoRefrigerio = modo;
+    if (modo === 'FIJO') {
       const ini = this.turnoForm.value.horaInicioRefrigerio || '13:00';
       const fin = this.turnoForm.value.horaFinRefrigerio || '14:00';
       this.onInputTime24Change('refIni', ini);
       this.onInputTime24Change('refFin', fin);
+    } else if (modo === 'FLEXIBLE') {
+      if (!this.duracionRefrigerioMinutos || this.duracionRefrigerioMinutos <= 0) {
+        this.duracionRefrigerioMinutos = 60;
+      }
+      this.turnoForm.patchValue({ horaInicioRefrigerio: null, horaFinRefrigerio: null });
     } else {
       this.turnoForm.patchValue({ horaInicioRefrigerio: null, horaFinRefrigerio: null });
     }
+  }
+
+  setRefrigerioRapido(ini24: string | null, fin24: string | null) {
+    if (!ini24 || !fin24) {
+      this.setModoRefrigerio('SIN_REFRIGERIO');
+      return;
+    }
+    this.modoRefrigerio = 'FIJO';
+    this.onInputTime24Change('refIni', ini24);
+    this.onInputTime24Change('refFin', fin24);
+  }
+
+  setDuracionFlexible(minutos: number) {
+    this.modoRefrigerio = 'FLEXIBLE';
+    this.duracionRefrigerioMinutos = minutos;
+    this.turnoForm.patchValue({ horaInicioRefrigerio: null, horaFinRefrigerio: null });
   }
 
   aplicarPlantilla(tipo: 'MANANA' | 'TARDE' | 'FULL_TIME' | 'COMPLETO') {
@@ -152,22 +163,22 @@ export class TurnosComponent implements OnInit {
       if (!this.isEditMode && !this.turnoForm.value.nombre) this.turnoForm.patchValue({ nombre: 'Turno Mañana' });
       this.setHoraRapida('entrada', '08:00');
       this.setHoraRapida('salida', '14:00');
-      this.setRefrigerioRapido(null, null);
+      this.setModoRefrigerio('SIN_REFRIGERIO');
     } else if (tipo === 'TARDE') {
       if (!this.isEditMode && !this.turnoForm.value.nombre) this.turnoForm.patchValue({ nombre: 'Turno Tarde' });
       this.setHoraRapida('entrada', '14:00');
       this.setHoraRapida('salida', '20:00');
-      this.setRefrigerioRapido(null, null);
+      this.setModoRefrigerio('SIN_REFRIGERIO');
     } else if (tipo === 'FULL_TIME') {
       if (!this.isEditMode && !this.turnoForm.value.nombre) this.turnoForm.patchValue({ nombre: 'FULL TIME' });
       this.setHoraRapida('entrada', '09:00');
       this.setHoraRapida('salida', '19:00');
-      this.setRefrigerioRapido('13:00', '14:00');
+      this.setDuracionFlexible(60);
     } else if (tipo === 'COMPLETO') {
       if (!this.isEditMode && !this.turnoForm.value.nombre) this.turnoForm.patchValue({ nombre: 'Jornada Completa' });
       this.setHoraRapida('entrada', '08:00');
       this.setHoraRapida('salida', '18:00');
-      this.setRefrigerioRapido('13:00', '14:00');
+      this.setDuracionFlexible(60);
     }
   }
 
@@ -184,7 +195,9 @@ export class TurnosComponent implements OnInit {
       cruzaMedianoche = true;
     }
     let minRef = 0;
-    if (this.tieneRefrigerio && this.turnoForm.value.horaInicioRefrigerio && this.turnoForm.value.horaFinRefrigerio) {
+    if (this.modoRefrigerio === 'FLEXIBLE') {
+      minRef = Math.max(0, Number(this.duracionRefrigerioMinutos || 0));
+    } else if (this.modoRefrigerio === 'FIJO' && this.turnoForm.value.horaInicioRefrigerio && this.turnoForm.value.horaFinRefrigerio) {
       const [rih, rim] = this.turnoForm.value.horaInicioRefrigerio.split(':').map(Number);
       const [rfh, rfm] = this.turnoForm.value.horaFinRefrigerio.split(':').map(Number);
       minRef = Math.max(0, (rfh * 60 + rfm) - (rih * 60 + rim));
@@ -206,13 +219,14 @@ export class TurnosComponent implements OnInit {
   showDialogToAdd() {
     this.isEditMode = false;
     this.currentTurnoId = null;
-    this.tieneRefrigerio = true;
+    this.modoRefrigerio = 'FLEXIBLE';
+    this.duracionRefrigerioMinutos = 60;
     this.turnoForm.reset({
       nombre: '',
       horaEntrada: '08:00',
       horaSalida: '18:00',
-      horaInicioRefrigerio: '13:00',
-      horaFinRefrigerio: '14:00',
+      horaInicioRefrigerio: null,
+      horaFinRefrigerio: null,
       toleranciaMinutos: 10
     });
     this.entradaUI = this.to12hUI('08:00', this.entradaUI);
@@ -228,10 +242,21 @@ export class TurnosComponent implements OnInit {
 
     const ent24 = (turno.horaEntrada || '08:00').slice(0, 5);
     const sal24 = (turno.horaSalida || '18:00').slice(0, 5);
-    const hasRef = !!(turno.horaInicioRefrigerio && turno.horaFinRefrigerio);
-    this.tieneRefrigerio = hasRef;
-    const refIni24 = hasRef ? turno.horaInicioRefrigerio!.slice(0, 5) : '13:00';
-    const refFin24 = hasRef ? turno.horaFinRefrigerio!.slice(0, 5) : '14:00';
+    const hasFijo = !!(turno.horaInicioRefrigerio && turno.horaFinRefrigerio);
+
+    if (turno.tipoRefrigerio === 'FLEXIBLE' || (!turno.tipoRefrigerio && !hasFijo && (turno.duracionRefrigerioMinutos || 0) > 0)) {
+      this.modoRefrigerio = 'FLEXIBLE';
+      this.duracionRefrigerioMinutos = turno.duracionRefrigerioMinutos || 60;
+    } else if (turno.tipoRefrigerio === 'FIJO' || (!turno.tipoRefrigerio && hasFijo)) {
+      this.modoRefrigerio = 'FIJO';
+      this.duracionRefrigerioMinutos = turno.duracionRefrigerioMinutos || 60;
+    } else {
+      this.modoRefrigerio = 'SIN_REFRIGERIO';
+      this.duracionRefrigerioMinutos = 60;
+    }
+
+    const refIni24 = hasFijo ? turno.horaInicioRefrigerio!.slice(0, 5) : '13:00';
+    const refFin24 = hasFijo ? turno.horaFinRefrigerio!.slice(0, 5) : '14:00';
 
     this.entradaUI = this.to12hUI(ent24, this.entradaUI);
     this.salidaUI  = this.to12hUI(sal24, this.salidaUI);
@@ -242,8 +267,8 @@ export class TurnosComponent implements OnInit {
       nombre: turno.nombre,
       horaEntrada: ent24,
       horaSalida: sal24,
-      horaInicioRefrigerio: hasRef ? refIni24 : null,
-      horaFinRefrigerio: hasRef ? refFin24 : null,
+      horaInicioRefrigerio: this.modoRefrigerio === 'FIJO' ? refIni24 : null,
+      horaFinRefrigerio: this.modoRefrigerio === 'FIJO' ? refFin24 : null,
       toleranciaMinutos: turno.toleranciaMinutos ?? 10
     });
     this.displayDialog = true;
@@ -265,8 +290,10 @@ export class TurnosComponent implements OnInit {
       nombre: formValue.nombre.trim(),
       horaEntrada: normalizeWithSeconds(formValue.horaEntrada)!,
       horaSalida: normalizeWithSeconds(formValue.horaSalida)!,
-      horaInicioRefrigerio: this.tieneRefrigerio ? normalizeWithSeconds(formValue.horaInicioRefrigerio) : null,
-      horaFinRefrigerio: this.tieneRefrigerio ? normalizeWithSeconds(formValue.horaFinRefrigerio) : null,
+      tipoRefrigerio: this.modoRefrigerio,
+      duracionRefrigerioMinutos: this.modoRefrigerio === 'FLEXIBLE' ? (Number(this.duracionRefrigerioMinutos) || 60) : null,
+      horaInicioRefrigerio: this.modoRefrigerio === 'FIJO' ? normalizeWithSeconds(formValue.horaInicioRefrigerio) : null,
+      horaFinRefrigerio: this.modoRefrigerio === 'FIJO' ? normalizeWithSeconds(formValue.horaFinRefrigerio) : null,
       toleranciaMinutos: formValue.toleranciaMinutos ?? 0,
       estado: true
     };

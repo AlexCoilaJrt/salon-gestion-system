@@ -29,6 +29,7 @@ public class TurnoController {
     @PostMapping
     public ResponseEntity<Turno> create(@RequestBody Turno turno) {
         turno.setEstado(true);
+        normalizarRefrigerio(turno);
         return ResponseEntity.ok(turnoRepository.save(turno));
     }
 
@@ -40,14 +41,40 @@ public class TurnoController {
         turno.setNombre(request.getNombre());
         turno.setHoraEntrada(request.getHoraEntrada());
         turno.setHoraSalida(request.getHoraSalida());
+        turno.setTipoRefrigerio(request.getTipoRefrigerio());
+        turno.setDuracionRefrigerioMinutos(request.getDuracionRefrigerioMinutos());
         turno.setHoraInicioRefrigerio(request.getHoraInicioRefrigerio());
         turno.setHoraFinRefrigerio(request.getHoraFinRefrigerio());
         turno.setToleranciaMinutos(request.getToleranciaMinutos());
         if (request.getEstado() != null) {
             turno.setEstado(request.getEstado());
         }
+        normalizarRefrigerio(turno);
         
         return ResponseEntity.ok(turnoRepository.save(turno));
+    }
+
+    private void normalizarRefrigerio(Turno turno) {
+        String tipo = turno.getTipoRefrigerioEfectivo();
+        turno.setTipoRefrigerio(tipo);
+        if ("FLEXIBLE".equals(tipo)) {
+            turno.setHoraInicioRefrigerio(null);
+            turno.setHoraFinRefrigerio(null);
+            if (turno.getDuracionRefrigerioMinutos() == null || turno.getDuracionRefrigerioMinutos() <= 0) {
+                turno.setDuracionRefrigerioMinutos(60);
+            }
+        } else if ("FIJO".equals(tipo)) {
+            if (turno.getHoraInicioRefrigerio() != null && turno.getHoraFinRefrigerio() != null) {
+                turno.setDuracionRefrigerioMinutos(turno.getDuracionRefrigerioPermitidaMinutos());
+            } else {
+                turno.setTipoRefrigerio("SIN_REFRIGERIO");
+                turno.setDuracionRefrigerioMinutos(null);
+            }
+        } else {
+            turno.setHoraInicioRefrigerio(null);
+            turno.setHoraFinRefrigerio(null);
+            turno.setDuracionRefrigerioMinutos(null);
+        }
     }
 
     @DeleteMapping("/{id}")
