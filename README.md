@@ -123,10 +123,9 @@ El frontend iniciará en `http://localhost:4200`. La URL de la API se resuelve d
 | :--- | :--- | :--- |
 | `POSTGRES_DB` | `salon_gestion_db` | Nombre de la base de datos PostgreSQL |
 | `POSTGRES_USER` | `postgres` | Usuario de base de datos |
-| `POSTGRES_PASSWORD` | `123456` | Contraseña de base de datos |
+| `POSTGRES_PASSWORD` | *Definir en `.env`* | Contraseña de base de datos |
 | `BACKEND_PORT` | `8080` | Puerto expuesto de la API y servidor ADMS ZKTeco |
 | `FRONTEND_PORT` | `80` | Puerto principal web (Nginx) |
-| `SEED_ADMIN_PASSWORD` | `admin123` | Contraseña inicial del usuario administrador |
 | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:4200,...` | Orígenes permitidos por CORS |
 
 ---
