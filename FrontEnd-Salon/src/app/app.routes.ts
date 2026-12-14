@@ -17,7 +17,8 @@ export const routes: Routes = [
       { 
         path: 'dashboard', 
         loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent),
-        canActivate: [permissionGuard]
+        canActivate: [permissionGuard],
+        data: { permission: 'VER_REPORTES_DE_RENDIMIENTO' }
       },
       { 
         path: 'roles', 
@@ -100,7 +101,8 @@ export const routes: Routes = [
       { 
         path: 'monitor-tiempos', 
         loadComponent: () => import('./features/operaciones/pages/monitor-tiempos/monitor-tiempos.component').then(m => m.MonitorTiemposComponent),
-        canActivate: [permissionGuard]
+        canActivate: [permissionGuard],
+        data: { permission: 'VER_CONTROL_DE_ASISTENCIA' }
       },
       { 
         path: 'categorias', 

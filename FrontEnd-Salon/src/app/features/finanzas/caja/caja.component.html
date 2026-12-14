@@ -40,7 +40,7 @@
           <span class="text-green-700 dark:text-green-400 font-bold">CAJA ABIERTA</span>
           <span class="text-gray-500 dark:text-gray-400 text-[11px] hidden md:inline">({{sesionActiva.usuarioAperturaNombre || 'Admin'}})</span>
         </div>
-        <button pButton icon="pi pi-lock" label="Cerrar Caja" class="p-button-danger p-button-outlined p-button-sm py-1 px-3 text-xs font-bold rounded-xl bg-white dark:bg-[#1a1d24]" (click)="abrirDialogoCierre()"></button>
+        <button *ngIf="canSeeFullCaja" pButton icon="pi pi-lock" label="Cerrar Caja" class="p-button-danger p-button-outlined p-button-sm py-1 px-3 text-xs font-bold rounded-xl bg-white dark:bg-[#1a1d24]" (click)="abrirDialogoCierre()"></button>
       </div>
     </div>
 
@@ -74,12 +74,14 @@
   <ng-container *ngIf="!loading && sesionActiva">
     <!-- Tabs Compactos -->
     <div class="flex border-b border-gray-200 dark:border-gray-700 mb-3 gap-4 sm:gap-6">
-      <button class="pb-2 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-1.5"
+      <button *ngIf="canSeeFullCaja"
+              class="pb-2 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-1.5"
               [ngClass]="vistaActual === 'pos' ? 'border-[#bca028] text-[#bca028]' : 'border-transparent text-gray-500 hover:text-gray-700'"
               (click)="cambiarVista('pos')">
         <i class="pi pi-shopping-cart text-xs sm:text-sm"></i>Punto de Venta
       </button>
-      <button class="pb-2 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-1.5"
+      <button *ngIf="canSeeFullCaja"
+              class="pb-2 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-1.5"
               [ngClass]="vistaActual === 'dashboard' ? 'border-[#bca028] text-[#bca028]' : 'border-transparent text-gray-500 hover:text-gray-700'"
               (click)="cambiarVista('dashboard')">
         <i class="pi pi-chart-bar text-xs sm:text-sm"></i>Movimientos y Reportes

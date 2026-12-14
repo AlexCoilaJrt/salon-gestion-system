@@ -2,11 +2,50 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
+export function isUserAdmin(user: any): boolean {
+  const userRoles: any[] = user?.usuario?.roles || user?.roles || [];
+  return userRoles.some(r => {
+    const rolUpper = (typeof r === 'string' ? r : (r?.name || r?.nombre || '')).toUpperCase();
+    return rolUpper === 'ADMIN' || rolUpper === 'ROLE_ADMIN' || rolUpper === 'ADMINISTRADOR' || rolUpper === 'ROLE_ADMINISTRADOR';
+  });
+}
+
+/**
+ * Determina la ruta inicial apropiada según el rol/permisos del usuario autenticado.
+ * - ADMIN o usuarios con permiso de Dashboard/Reportes -> /dashboard
+ * - Operador de Caja / Cajero -> /caja
+ * - Operador solo Cartilla/POS -> /generar-orden
+ * - Especialista / Agenda -> /agenda
+ */
+export function getDefaultRouteForUser(authService: AuthService): string {
+  const user = authService.getCurrentUser();
+  if (!user) return '/login';
+
+  if (isUserAdmin(user)) {
+    return '/dashboard';
+  }
+
+  const userPermissions: string[] = user?.permissions || [];
+  if (userPermissions.includes('VER_REPORTES_DE_RENDIMIENTO')) {
+    return '/dashboard';
+  }
+  if (userPermissions.includes('VER_CAJA')) {
+    return '/caja';
+  }
+  if (userPermissions.includes('VER_PUNTO_DE_VENTA_POS')) {
+    return '/generar-orden';
+  }
+  if (userPermissions.includes('VER_AGENDA_Y_CITAS')) {
+    return '/agenda';
+  }
+  return '/login';
+}
+
 /**
  * Guardián de permisos dinámicos por ruta.
  * - Si el usuario es ADMIN, siempre tiene pase libre total.
  * - Para cualquier otro rol, valida si cuenta con el permiso dinámico requerido en route.data['permission'].
- * - Si no cuenta con el permiso, lo redirige de inmediato a /dashboard.
+ * - Si no cuenta con el permiso, lo redirige a su pantalla principal permitida.
  */
 export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: RouterStateSnapshot) => {
   const authService = inject(AuthService);
@@ -18,16 +57,10 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
   }
 
   const user = authService.getCurrentUser();
-  const userRoles: string[] = user?.roles || [];
   const userPermissions: string[] = user?.permissions || [];
 
   // 2. REGLA CLAVE: El rol ADMIN siempre tiene acceso total a todos los módulos
-  const isAdmin = userRoles.some(r => {
-    const rolUpper = String(r).toUpperCase();
-    return rolUpper === 'ADMIN' || rolUpper === 'ROLE_ADMIN' || rolUpper === 'ADMINISTRADOR';
-  });
-
-  if (isAdmin) {
+  if (isUserAdmin(user)) {
     return true;
   }
 
@@ -35,7 +68,7 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
   const requiredPermission = route.data['permission'] as string | undefined;
   const alternativePermissions = route.data['permissions'] as string[] | undefined;
 
-  // Si la ruta no exige ningún permiso (ej. dashboard), se permite el acceso
+  // Si la ruta no exige ningún permiso, se permite el acceso
   if (!requiredPermission && (!alternativePermissions || alternativePermissions.length === 0)) {
     return true;
   }
@@ -52,7 +85,8 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot, st
     return true;
   }
 
-  // 5. Acceso denegado: redirigir a dashboard
-  console.warn(`[PermissionGuard] Acceso restringido a '${state.url}'. Requiere privilegio: ${requiredPermission || alternativePermissions?.join(', ')}`);
-  return router.createUrlTree(['/dashboard']);
+  // 5. Acceso denegado: redirigir a la ruta inicial permitida para este usuario
+  const fallbackRoute = getDefaultRouteForUser(authService);
+  console.warn(`[PermissionGuard] Acceso restringido a '${state.url}'. Requiere privilegio: ${requiredPermission || alternativePermissions?.join(', ')}. Redirigiendo a ${fallbackRoute}`);
+  return router.createUrlTree([fallbackRoute]);
 };

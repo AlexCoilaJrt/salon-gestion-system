@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../../core/auth/services/auth.service';
+import { getDefaultRouteForUser } from '../../../../core/auth/guards/permission.guard';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -45,9 +46,8 @@ export class LoginComponent {
 
     this.authService.login({ email, contrasena }).subscribe({
       next: (res) => {
-        // Redirige temporalmente a una ruta de prueba, 
-        // luego configuraremos bien los portales
-        this.router.navigate(['/']); 
+        const targetRoute = getDefaultRouteForUser(this.authService);
+        this.router.navigate([targetRoute]);
         console.log("Login exitoso", res);
         this.loading = false;
       },

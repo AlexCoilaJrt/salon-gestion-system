@@ -117,7 +117,17 @@ public class SecurityConfig {
                 writeRule(auth, new String[]{"/api/operaciones/clientes/**"}, AGENDA, POS, CAJA);
                 auth.requestMatchers(HttpMethod.DELETE, "/api/operaciones/tickets/**").hasAnyAuthority(ADMIN_ROLES);
                 auth.requestMatchers(HttpMethod.PUT, "/api/operaciones/tickets/*/precios").hasAnyAuthority(ADMIN_ROLES);
+                auth.requestMatchers(HttpMethod.PUT, "/api/operaciones/tickets/*/anular")
+                        .hasAnyAuthority(withAdmin("ACTUALIZAR_FACTURACION", "ELIMINAR_FACTURACION"));
                 writeRule(auth, new String[]{"/api/operaciones/tickets/**", "/api/operaciones/impresora/**"}, POS, CAJA, FACTURACION);
+                // Cierre y reportes financieros de caja: sólo Admin o roles con permiso explícito de actualización/reportes
+                auth.requestMatchers(HttpMethod.POST, "/api/operaciones/caja/cerrar")
+                        .hasAnyAuthority(withAdmin("ACTUALIZAR_CAJA", "ELIMINAR_CAJA"));
+                auth.requestMatchers(HttpMethod.GET,
+                        "/api/operaciones/caja/resumen",
+                        "/api/operaciones/caja/totales-periodo",
+                        "/api/operaciones/caja/movimientos")
+                        .hasAnyAuthority(withAdmin("ACTUALIZAR_CAJA", "VER_REPORTES_DE_RENDIMIENTO"));
                 writeRule(auth, new String[]{"/api/operaciones/caja/**"}, CAJA);
                 writeRule(auth, new String[]{"/api/operaciones/egresos/**", "/api/finanzas/gastos/**"}, EGRESOS, CAJA);
                 writeRule(auth, new String[]{"/api/fidelizacion/**"}, SERVICIOS, POS, CAJA);

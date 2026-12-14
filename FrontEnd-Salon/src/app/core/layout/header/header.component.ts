@@ -68,6 +68,7 @@ export class HeaderComponent implements OnInit {
   private impresoraService = inject(ImpresoraService);
   
   currentUser = signal<any>(null);
+  isAdmin = signal<boolean>(false);
   isDarkMode = signal<boolean>(false);
   profileMenuItems: MenuItem[] = [];
   alertasStock = signal<Producto[]>([]);
@@ -146,6 +147,7 @@ export class HeaderComponent implements OnInit {
     // Empresa y tiempo de sesión son configuración global: el backend sólo la permite al ADMIN
     const roles: string[] = this.currentUser()?.roles || [];
     const isAdmin = roles.some(r => ['ADMIN', 'ROLE_ADMIN', 'ADMINISTRADOR'].includes(String(r).toUpperCase()));
+    this.isAdmin.set(isAdmin);
 
     this.profileMenuItems = [
       {
@@ -195,8 +197,10 @@ export class HeaderComponent implements OnInit {
       }
     ];
 
-    this.cargarAlertasStock();
-    this.cargarCumpleanos();
+    if (isAdmin) {
+      this.cargarAlertasStock();
+      this.cargarCumpleanos();
+    }
   }
 
   cargarCumpleanos() {

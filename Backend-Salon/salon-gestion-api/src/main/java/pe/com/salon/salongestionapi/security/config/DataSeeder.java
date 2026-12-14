@@ -67,6 +67,9 @@ public class DataSeeder implements CommandLineRunner {
     @Value("${app.seed.barbero-password}")
     private String barberoPassword;
 
+    @Value("${app.seed.operador-password:operador123}")
+    private String operadorPassword;
+
     @Override
     @Transactional
     public void run(String... args) throws Exception {
@@ -170,12 +173,33 @@ public class DataSeeder implements CommandLineRunner {
         });
         Role roleBarbero = createRoleIfNotFound("BARBERO", "Especialista del Salón", portalSalon, barberoPerms);
 
+        // Rol básico operativo: solo Aperturar Caja, Generar Cartilla y Cobrar Órdenes en Espera
+        Set<String> operadorPermNames = Set.of(
+                "VER_CAJA",
+                "CREAR_CAJA",
+                "VER_PUNTO_DE_VENTA_POS",
+                "CREAR_PUNTO_DE_VENTA_POS"
+        );
+        Set<Permission> operadorPerms = new HashSet<>();
+        permissionRepository.findAll().forEach(p -> {
+            if (operadorPermNames.contains(p.getName())) {
+                operadorPerms.add(p);
+            }
+        });
+        Role roleOperadorCaja = createRoleIfNotFound(
+                "OPERADOR_CAJA",
+                "Operador Básico (Aperturar Caja, Generar Cartilla y Cobrar Órdenes)",
+                portalSalon,
+                operadorPerms
+        );
+
         // 4. Crear Usuarios por Defecto
         // Sólo se crean si no existen: no se sobrescribe la contraseña que el administrador haya cambiado
         createUserIfNotFound("admin@salon.com", adminPassword, Set.of(roleAdmin));
         createUserIfNotFound("superadmin@salon.com", superAdminPassword, Set.of(roleAdmin));
         createUserIfNotFound("caja@salon.com", cajeroPassword, Set.of(roleCajero));
         createUserIfNotFound("juan@salon.com", barberoPassword, Set.of(roleBarbero));
+        createUserIfNotFound("operador@salon.com", operadorPassword, Set.of(roleOperadorCaja));
 
         // Limpiar bloqueos de IP antiguos o atascados al iniciar el servidor
         try {

@@ -86,6 +86,18 @@ export class CajaComponent implements OnInit {
     });
   }
 
+  /**
+   * Indica si el usuario puede ver las funciones administrativas de Caja
+   * (Punto de Venta directo, Movimientos y Reportes, y Cerrar Caja).
+   * Un operador básico (OPERADOR_CAJA) solo puede aperturar caja y cobrar Órdenes en Espera.
+   */
+  get canSeeFullCaja(): boolean {
+    if (this.isAdmin) return true;
+    const user = this.authService.getCurrentUser();
+    const perms: string[] = user?.permissions || [];
+    return perms.includes('ACTUALIZAR_CAJA') || perms.includes('ELIMINAR_CAJA') || perms.includes('VER_REPORTES_DE_RENDIMIENTO');
+  }
+
   empresa = signal<EmpresaResponse | null>(null);
 
   sesionActiva: SesionCaja | null = null;
@@ -186,6 +198,10 @@ export class CajaComponent implements OnInit {
   }
 
   cambiarVista(vista: 'pos' | 'espera' | 'dashboard') {
+    if (!this.canSeeFullCaja && vista !== 'espera') {
+      this.vistaActual = 'espera';
+      return;
+    }
     this.vistaActual = vista;
     if (vista === 'dashboard') {
       this.cargarDatosDashboard();
@@ -277,6 +293,9 @@ export class CajaComponent implements OnInit {
   ticketGeneradoId: number | null = null;
 
   ngOnInit() {
+    if (!this.canSeeFullCaja) {
+      this.vistaActual = 'espera';
+    }
     this.verificarCaja();
     this.cargarConfigBloqueoTurno();
     this.cargarEmpleados();
@@ -379,7 +398,9 @@ export class CajaComponent implements OnInit {
     }
 
     this.loading = true;
-    this.cajaService.abrirCaja({ montoInicial: this.montoApertura, usuarioId: 1 }).subscribe({
+    const currentUser = this.authService.getCurrentUser();
+    const usuarioId = currentUser?.id || currentUser?.usuario?.id || 1;
+    this.cajaService.abrirCaja({ montoInicial: this.montoApertura, usuarioId }).subscribe({
       next: (sesion) => {
         this.sesionActiva = sesion;
         this.cargarCatalogoParaVenta();

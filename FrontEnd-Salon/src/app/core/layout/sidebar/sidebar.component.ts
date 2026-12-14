@@ -67,7 +67,7 @@ export class SidebarComponent implements OnInit {
       title: 'INICIO',
       shortTitle: 'INI',
       items: [
-        { label: 'Dashboard', shortLabel: 'Inicio', icon: 'pi pi-home', route: '/dashboard' }
+        { label: 'Dashboard', shortLabel: 'Inicio', icon: 'pi pi-home', route: '/dashboard', requiredPermissions: ['VER_REPORTES_DE_RENDIMIENTO'] }
       ]
     },
     {
@@ -76,7 +76,7 @@ export class SidebarComponent implements OnInit {
       items: [
         { label: 'Agenda y Citas', shortLabel: 'Agenda', icon: 'pi pi-calendar', route: '/agenda', requiredPermissions: ['VER_AGENDA_Y_CITAS'] },
         { label: 'Generar Cartilla', shortLabel: 'Cartilla', icon: 'pi pi-file-edit', route: '/generar-orden', requiredPermissions: ['VER_PUNTO_DE_VENTA_POS'] },
-        { label: 'Control de Tiempos', shortLabel: 'Tiempos', icon: 'pi pi-stopwatch', route: '/monitor-tiempos', requiredPermissions: ['VER_PUNTO_DE_VENTA_POS'] }
+        { label: 'Control de Tiempos', shortLabel: 'Tiempos', icon: 'pi pi-stopwatch', route: '/monitor-tiempos', requiredPermissions: ['VER_CONTROL_DE_ASISTENCIA'] }
       ]
     },
     {
@@ -128,10 +128,13 @@ export class SidebarComponent implements OnInit {
 
   calculateFilteredMenu() {
     const user = this.authService.getCurrentUser();
-    const userRoles = user?.roles || [];
-    const userPermissions = user?.permissions || [];
-    
-    const isAdmin = userRoles.includes('ADMIN');
+    const userRoles: any[] = user?.usuario?.roles || user?.roles || [];
+    const userPermissions: string[] = user?.permissions || [];
+
+    const isAdmin = userRoles.some(r => {
+      const roleStr = (typeof r === 'string' ? r : (r?.name || r?.nombre || '')).toUpperCase();
+      return roleStr === 'ADMIN' || roleStr === 'ROLE_ADMIN' || roleStr === 'ADMINISTRADOR' || roleStr === 'ROLE_ADMINISTRADOR';
+    });
 
     const filtered = this.menuCategories.map(category => {
       const allowedItems = category.items.filter(item => {
@@ -148,6 +151,11 @@ export class SidebarComponent implements OnInit {
         items: allowedItems
       };
     }).filter(category => category.items.length > 0);
+
+    // Si el rol tiene pocas categorías (ej. OPERADOR_CAJA con 2 opciones), dejarlas expandidas para acceso rápido
+    if (filtered.length <= 2) {
+      filtered.forEach(cat => (cat.expanded = true));
+    }
 
     this.filteredMenuCategories.set(filtered);
   }
